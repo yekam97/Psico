@@ -41,8 +41,7 @@ export async function GET() {
         const psychologists = assignments.map((a: any) => ({
             id: a.psychologist.id,
             name: a.psychologist.user.name,
-            specialty: a.psychologist.specialty || proLabel,
-            rating: 5.0 // Mock rating for now
+            specialty: a.psychologist.specialty || proLabel
         }));
 
         return NextResponse.json(psychologists);

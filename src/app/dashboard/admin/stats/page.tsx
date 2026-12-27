@@ -1,124 +1,120 @@
 "use client";
 
-import {
-    TrendingUp,
-    Users,
-    Calendar as CalendarIcon,
-    DollarSign,
-    ArrowUpRight,
-    ArrowDownRight,
-    Clock,
-    CheckCircle,
-    XCircle
-} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import axios from "axios";
+import { formatInTimeZone } from "date-fns-tz";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { CLINIC_TIMEZONE } from "@/lib/timezone";
+
+interface MonthStats {
+    month: string; total: number; attended: number; virtual: number; newPatients: number; occupancy: number | null;
+    status: { completed: number; upcoming: number; unclosed: number; cancelled: number; noshow: number };
+    weekdays: number[];
+    professionals: { name: string; total: number; noshow: number }[];
+}
+
+const DAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const thisMonth = () => formatInTimeZone(new Date(), CLINIC_TIMEZONE, "yyyy-MM");
+const shift = (month: string, n: number) => {
+    const [y, m] = month.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
+};
+const monthName = (month: string) => new Date(`${month}-15T12:00:00Z`).toLocaleDateString("es-CO", { month: "long", year: "numeric", timeZone: "UTC" });
+
+function Bars({ rows }: { rows: { label: string; value: number; note?: string }[] }) {
+    const max = Math.max(1, ...rows.map((r) => r.value));
+    return (
+        <ul className="space-y-3">
+            {rows.map((r, i) => (
+                <li key={i}>
+                    <div className="flex justify-between gap-3 text-sm text-gray-800">
+                        <span className="min-w-0 break-words">{r.label}{r.note && <span className="text-gray-600"> ({r.note})</span>}</span>
+                        <span className="font-semibold">{r.value}</span>
+                    </div>
+                    <div className="mt-1 h-2.5 rounded-full bg-gray-100"><div className="h-full rounded-full bg-primary" style={{ width: `${(r.value / max) * 100}%` }} /></div>
+                </li>
+            ))}
+        </ul>
+    );
+}
 
 export default function AdminStatsPage() {
-    const stats = [
-        { label: "Ocupación Total", value: "84%", icon: <TrendingUp className="text-secondary" />, trend: "+12%", color: "bg-secondary/10" },
-        { label: "Pacientes Nuevos", value: "48", icon: <Users className="text-tertiary" />, trend: "+5%", color: "bg-tertiary/10" },
-        { label: "Citas del Mes", value: "312", icon: <CalendarIcon className="text-primary" />, trend: "-2%", color: "bg-primary/5" },
-        { label: "Ingresos (Est.)", value: "$12.4M", icon: <DollarSign className="text-secondary-dark" />, trend: "+18%", color: "bg-secondary/10" },
-    ];
+    const [month, setMonth] = useState(thisMonth);
+    const [stats, setStats] = useState<MonthStats | null>(null);
+    const [failed, setFailed] = useState(false);
+    const shown = useRef(month);
 
-    const chartData = [
-        { day: "Lun", value: 65 },
-        { day: "Mar", value: 45 },
-        { day: "Mie", value: 85 },
-        { day: "Jue", value: 35 },
-        { day: "Vie", value: 95 },
-        { day: "Sab", value: 55 },
+    const load = useCallback(async (m: string) => {
+        try {
+            const { data } = await axios.get<MonthStats>("/api/admin/stats/month", { params: { month: m } });
+            if (shown.current === m) setStats(data);
+        } catch { if (shown.current === m) setFailed(true); }
+    }, []);
+    useEffect(() => { load(shown.current); }, [load]);
+
+    const go = (m: string) => { shown.current = m; setMonth(m); setStats(null); setFailed(false); load(m); };
+
+    const cards = stats && [
+        { label: "Citas del mes", value: stats.attended, note: stats.attended ? `${stats.virtual} ${stats.virtual === 1 ? "virtual" : "virtuales"}, sin contar canceladas` : "Sin contar canceladas" },
+        { label: "Ocupación", value: stats.occupancy === null ? "Sin dato" : `${stats.occupancy}%`, note: stats.occupancy === null ? "Ningún profesional ha configurado su horario" : "Horas agendadas frente al horario actual de los profesionales" },
+        { label: "Inasistencias", value: stats.status.noshow, note: "Citas marcadas como «no asistió»" },
+        { label: "Pacientes nuevos", value: stats.newPatients, note: "Creados en este mes" },
     ];
 
     return (
-        <div className="space-y-10 animate-in fade-in duration-700">
-            <div>
-                <h2 className="text-3xl font-light text-gray-800">Estadísticas Detalladas</h2>
-                <p className="text-gray-500 mt-1">Análisis de rendimiento y crecimiento del centro psicológico.</p>
+        <div className="max-w-5xl space-y-6 pb-20">
+            <div className="flex flex-wrap items-center gap-3">
+                <h2 className="grow text-2xl md:text-3xl font-semibold text-gray-900 first-letter:uppercase">{monthName(month)}</h2>
+                <div className="flex gap-2">
+                    <button type="button" onClick={() => go(shift(month, -1))} aria-label="Mes anterior" className="w-11 h-11 rounded-xl bg-white border border-gray-300 flex items-center justify-center text-gray-700"><ChevronLeft size={20} /></button>
+                    <button type="button" onClick={() => go(shift(month, 1))} aria-label="Mes siguiente" className="w-11 h-11 rounded-xl bg-white border border-gray-300 flex items-center justify-center text-gray-700"><ChevronRight size={20} /></button>
+                </div>
             </div>
 
-            {/* Stats Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                {stats.map((s, i) => (
-                    <div key={i} className="bg-white p-8 rounded-[2.5rem] border border-gray-100 shadow-sm hover:shadow-md transition-all group">
-                        <div className={`w-14 h-14 ${s.color} rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform`}>
-                            {s.icon}
-                        </div>
-                        <p className="text-sm font-medium text-gray-400 uppercase tracking-wider">{s.label}</p>
-                        <div className="flex items-baseline justify-between mt-2">
-                            <h3 className="text-3xl font-bold text-gray-800">{s.value}</h3>
-                            <span className={`text-xs font-bold px-2 py-1 rounded-lg flex items-center gap-1 ${s.trend.startsWith('+') ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600'
-                                }`}>
-                                {s.trend.startsWith('+') ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
-                                {s.trend}
-                            </span>
-                        </div>
-                    </div>
-                ))}
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Performance Chart Simulation */}
-                <div className="lg:col-span-2 bg-white p-10 rounded-[2.5rem] border border-gray-100 shadow-sm space-y-8">
-                    <div className="flex justify-between items-center">
-                        <h3 className="text-xl font-medium text-gray-800">Demanda Semanal</h3>
-                        <select className="bg-gray-50 border-none rounded-xl px-4 py-2 text-sm text-gray-500 outline-none">
-                            <option>Última Semana</option>
-                            <option>Último Mes</option>
-                        </select>
-                    </div>
-
-                    <div className="h-64 flex items-end justify-between gap-4 px-4">
-                        {chartData.map((d, i) => (
-                            <div key={i} className="flex-1 flex flex-col items-center gap-4 group">
-                                <div className="relative w-full">
-                                    <div
-                                        className="w-full bg-primary/20 rounded-t-2xl group-hover:bg-primary transition-all duration-500 relative"
-                                        style={{ height: `${d.value}%` }}
-                                    >
-                                        <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">
-                                            {d.value}%
-                                        </div>
-                                    </div>
-                                </div>
-                                <span className="text-xs font-medium text-gray-400">{d.day}</span>
+            {failed ? (
+                <div className="bg-white rounded-3xl border border-gray-200 p-8 text-center text-gray-700">No se pudieron cargar las estadísticas. <button type="button" onClick={() => go(month)} className="min-h-11 px-3 font-semibold text-primary">Reintentar</button></div>
+            ) : !stats || !cards ? (
+                <div className="flex justify-center py-24"><Loader2 className="animate-spin text-primary" size={36} /></div>
+            ) : (
+                <>
+                    <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5">
+                        {cards.map((c) => (
+                            <div key={c.label} className="bg-white rounded-3xl border border-gray-200 p-4 md:p-6">
+                                <dt className="text-sm text-gray-700">{c.label}</dt>
+                                <dd className="mt-1 text-2xl md:text-3xl font-bold text-gray-900">{c.value}</dd>
+                                <dd className="mt-1 text-sm text-gray-600">{c.note}</dd>
                             </div>
                         ))}
-                    </div>
-                </div>
-
-                {/* Appointment Status Pie (Simulation) */}
-                <div className="bg-white p-10 rounded-[2.5rem] border border-gray-100 shadow-sm space-y-8">
-                    <h3 className="text-xl font-medium text-gray-800">Estado de Citas</h3>
-                    <div className="space-y-6">
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 bg-green-50 rounded-lg flex items-center justify-center text-green-500"><CheckCircle size={16} /></div>
-                                <span className="text-sm text-gray-600 font-medium">Completadas</span>
-                            </div>
-                            <span className="text-sm font-bold">245</span>
+                    </dl>
+                    {stats.total === 0 ? (
+                        <p className="bg-white rounded-3xl border border-gray-200 p-8 text-center text-gray-700">No hay citas en este mes.</p>
+                    ) : (
+                        <div className="grid lg:grid-cols-2 gap-5">
+                            <section className="bg-white rounded-3xl border border-gray-200 p-5 md:p-6 space-y-4">
+                                <h3 className="text-lg font-semibold text-gray-900">Estado de las citas</h3>
+                                <Bars rows={[
+                                    { label: "Completadas", value: stats.status.completed },
+                                    { label: "Próximas", value: stats.status.upcoming },
+                                    { label: "Pasadas sin cerrar", value: stats.status.unclosed },
+                                    { label: "No asistió", value: stats.status.noshow },
+                                    { label: "Canceladas", value: stats.status.cancelled },
+                                ]} />
+                                {stats.status.unclosed > 0 && <p className="text-sm text-gray-600">Las pasadas sin cerrar ya ocurrieron y falta marcarlas como completadas o no asistió.</p>}
+                            </section>
+                            <section className="bg-white rounded-3xl border border-gray-200 p-5 md:p-6 space-y-4">
+                                <h3 className="text-lg font-semibold text-gray-900">Citas por día de la semana</h3>
+                                <Bars rows={[1, 2, 3, 4, 5, 6, 0].map((d) => ({ label: DAYS[d], value: stats.weekdays[d] }))} />
+                            </section>
+                            {stats.professionals.length > 0 && (
+                                <section className="lg:col-span-2 bg-white rounded-3xl border border-gray-200 p-5 md:p-6 space-y-4">
+                                    <h3 className="text-lg font-semibold text-gray-900">Citas por profesional</h3>
+                                    <Bars rows={stats.professionals.map((p) => ({ label: p.name, value: p.total, note: p.noshow ? `${p.noshow} no ${p.noshow === 1 ? "asistió" : "asistieron"}` : undefined }))} />
+                                </section>
+                            )}
                         </div>
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 bg-secondary/10 rounded-lg flex items-center justify-center text-secondary"><Clock size={16} /></div>
-                                <span className="text-sm text-gray-600 font-medium">Pendientes</span>
-                            </div>
-                            <span className="text-sm font-bold">52</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 bg-red-50 rounded-lg flex items-center justify-center text-red-500"><XCircle size={16} /></div>
-                                <span className="text-sm text-gray-600 font-medium">Canceladas</span>
-                            </div>
-                            <span className="text-sm font-bold">15</span>
-                        </div>
-                    </div>
-                    <div className="pt-6 border-t border-gray-50">
-                        <p className="text-xs text-gray-400 italic">
-                            * Datos actualizados en tiempo real basados en la actividad del sistema.
-                        </p>
-                    </div>
-                </div>
-            </div>
+                    )}
+                </>
+            )}
         </div>
     );
 }

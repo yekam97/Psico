@@ -6,6 +6,7 @@ import Logo from "@/components/Logo";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import {
+    BarChart3,
     LayoutDashboard,
     Calendar,
     Users,
@@ -77,6 +78,7 @@ export default function DashboardLayout({
             { href: "/dashboard/admin", icon: LayoutDashboard, label: "Vista General" },
             { href: "/dashboard/admin/agenda", icon: Calendar, label: "Agenda por voz" },
             { href: "/dashboard/admin/users", icon: Users, label: "Gestionar Usuarios" },
+            { href: "/dashboard/admin/stats", icon: BarChart3, label: "Estadísticas" },
             { href: "/dashboard/profile", icon: Settings, label: "Mi Perfil" },
         ],
         PSYCHOLOGIST: [

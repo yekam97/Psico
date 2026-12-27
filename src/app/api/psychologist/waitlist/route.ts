@@ -23,7 +23,7 @@ export async function GET() {
             include: {
                 patient: {
                     include: {
-                        user: { select: { name: true, email: true } }
+                        user: { select: { id: true, name: true } }
                     }
                 }
             },
@@ -33,15 +33,39 @@ export async function GET() {
         const formattedWaitlist = waitlist.map((w: any) => ({
             id: w.id,
             name: w.patient.user.name,
+            userId: w.patient.user.id,
+            patientId: w.patientId,
             addedDate: w.createdAt,
-            priority: "Media", // Map logic if priority is added to schema later
-            reason: "Primera vez", // Map if added to schema
-            preferredSchedule: "Todos los horarios"
+            preferredDate: w.preferredDate
         }));
 
         return NextResponse.json(formattedWaitlist);
     } catch (error) {
         console.error("Error fetching waitlist:", error);
         return NextResponse.json({ error: "Error fetching waitlist" }, { status: 500 });
+    }
+}
+
+export async function DELETE(req: NextRequest) {
+    const session = await getServerSession(authOptions);
+    const user = session?.user as any;
+
+    if (!user || !["PSYCHOLOGIST", "ADMIN"].includes(user.role)) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const id = req.nextUrl.searchParams.get("id");
+    if (!id) {
+        return NextResponse.json({ error: "Falta la solicitud" }, { status: 400 });
+    }
+
+    try {
+        await (prisma as any).waitlist.deleteMany({
+            where: { id, companyId: user.companyId, ...(user.role === "PSYCHOLOGIST" ? { psychologistId: user.profileId } : {}) }
+        });
+        return NextResponse.json({ success: true });
+    } catch (error) {
+        console.error("Error removing from waitlist:", error);
+        return NextResponse.json({ error: "Error removing from waitlist" }, { status: 500 });
     }
 }

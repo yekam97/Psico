@@ -3,14 +3,8 @@
 import { useState } from "react";
 import {
     Users,
-    Clock,
     MessageSquare,
-    Calendar as CalendarIcon,
-    Search,
-    ArrowUpCircle,
-    MoreVertical,
-    Loader2,
-    CalendarCheck
+    Search
 } from "lucide-react";
 import { useEffect } from "react";
 import axios from "axios";
@@ -18,11 +12,32 @@ import { toast } from "sonner";
 import { WaitlistSkeleton } from "@/components/Skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { ClipboardX } from "lucide-react";
+import Link from "next/link";
+import { useBranding } from "@/components/providers/BrandingProvider";
+import { openChat } from "@/components/chat/ChatWidget";
+import { hasModule, PLAN_MODULES } from "@/lib/specialty";
+import { CLINIC_TIMEZONE } from "@/lib/timezone";
+
+const longDate = (d: string) => new Date(d).toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", timeZone: CLINIC_TIMEZONE });
 
 export default function WaitlistPage() {
     const [searchTerm, setSearchTerm] = useState("");
     const [waitlist, setWaitlist] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [removing, setRemoving] = useState<string | null>(null);
+    const { branding } = useBranding();
+
+    const remove = async (id: string) => {
+        setRemoving(id);
+        try {
+            await axios.delete("/api/psychologist/waitlist", { params: { id } });
+            setWaitlist((list) => list.filter((x) => x.id !== id));
+        } catch {
+            toast.error("No se pudo quitar de la lista");
+        } finally {
+            setRemoving(null);
+        }
+    };
 
     const fetchWaitlist = async () => {
         try {
@@ -50,7 +65,7 @@ export default function WaitlistPage() {
                 <div className="bg-white p-8 rounded-[2.5rem] shadow-xl border border-secondary/10 relative overflow-hidden group">
                     <div className="absolute top-0 right-0 w-32 h-32 bg-secondary/5 rounded-full -mr-16 -mt-16 group-hover:scale-150 transition-transform duration-700" />
                     <h2 className="text-3xl font-light text-primary relative z-10">Gestión de Espera</h2>
-                    <p className="text-gray-500 mt-2 relative z-10">Prioriza y contacta a los pacientes que esperan una cita contigo.</p>
+                    <p className="text-gray-500 mt-2 relative z-10">Pacientes que quieren una cita contigo en un día sin espacios.</p>
                 </div>
             </div>
 
@@ -72,59 +87,37 @@ export default function WaitlistPage() {
                     ) : filteredWaitlist.length === 0 ? (
                         <EmptyState
                             title="Sin pacientes en lista"
-                            description="La lista de espera está vacía actualmente. Aparecerán aquí los pacientes que tienen preferencia de horarios y no alcanzaron espacio."
+                            description="Cuando un paciente no encuentre horarios en un día, podrá entrar a esta lista desde «Agendar Cita»."
                             icon={ClipboardX}
                         />
                     ) : (
                         filteredWaitlist.map((item) => (
                             <div key={item.id} className="p-6 rounded-[2rem] bg-gray-50 hover:bg-white border border-transparent hover:border-gray-100 transition-all flex flex-col md:flex-row md:items-center justify-between gap-6 group shadow-none hover:shadow-md">
-                                <div className="flex gap-4 items-center">
-                                    <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-primary border border-gray-100">
+                                <div className="flex gap-4 items-center min-w-0">
+                                    <div className="w-12 h-12 shrink-0 bg-white rounded-2xl flex items-center justify-center text-primary border border-gray-100">
                                         <Users size={24} />
                                     </div>
-                                    <div>
-                                        <div className="flex items-center gap-2">
-                                            <h4 className="font-semibold text-gray-800">{item.name}</h4>
-                                            <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase ${item.priority === 'Alta' ? 'bg-secondary/10 text-secondary' :
-                                                item.priority === 'Media' ? 'bg-tertiary/10 text-tertiary' : 'bg-blue-50 text-blue-500'
-                                                }`}>
-                                                {item.priority}
-                                            </span>
-                                        </div>
-                                        <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
-                                            <Clock size={12} /> Esperando desde el {new Date(item.addedDate).toLocaleDateString()}
-                                        </p>
+                                    <div className="min-w-0">
+                                        <h4 className="font-semibold text-gray-800 break-words">{item.name}</h4>
+                                        {item.preferredDate && (
+                                            <p className="text-sm text-gray-700 mt-1">Quiere cita el {longDate(item.preferredDate)}</p>
+                                        )}
+                                        <p className="text-sm text-gray-600 mt-1">En espera desde el {longDate(item.addedDate)}</p>
                                     </div>
                                 </div>
 
-                                <div className="flex-1 px-4">
-                                    <p className="text-xs text-gray-500 font-medium italic">"{item.reason}"</p>
-                                    <div className="flex items-center gap-2 mt-1">
-                                        <CalendarIcon size={12} className="text-primary" />
-                                        <span className="text-[10px] text-gray-400 font-bold uppercase">Preferencia: {item.preferredSchedule}</span>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center gap-3">
-                                    <button className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-xl text-xs font-bold hover:bg-primary-dark transition-all">
-                                        <ArrowUpCircle size={16} /> Asignar Cita
-                                    </button>
-                                    <button className="p-2 bg-white border border-gray-100 rounded-xl text-gray-400 hover:text-primary transition-colors">
-                                        <MessageSquare size={18} />
-                                    </button>
-                                    <button className="p-2 text-gray-300 hover:text-gray-600 transition-colors">
-                                        <MoreVertical size={20} />
-                                    </button>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {hasModule(branding.modules, PLAN_MODULES.CHAT) && (
+                                        <button type="button" onClick={() => openChat(item.userId)} className="min-h-11 flex items-center gap-2 px-4 bg-primary text-white rounded-xl text-sm font-semibold hover:bg-primary-dark transition-all">
+                                            <MessageSquare size={16} /> Escribirle
+                                        </button>
+                                    )}
+                                    <Link href={`/dashboard/psychologist/patients/${item.patientId}`} className="min-h-11 flex items-center px-4 bg-white border border-gray-300 rounded-xl text-sm font-semibold text-gray-800">Ver ficha</Link>
+                                    <button type="button" onClick={() => remove(item.id)} disabled={removing === item.id} className="min-h-11 px-3 text-sm font-semibold text-gray-700 disabled:opacity-50">Quitar de la lista</button>
                                 </div>
                             </div>
                         ))
                     )}
-                </div>
-
-                <div className="pt-6 border-t border-gray-50">
-                    <p className="text-xs text-center text-gray-400 italic">
-                        Los pacientes reciben una notificación automática si habilitas un espacio que coincida con su preferencia.
-                    </p>
                 </div>
             </div>
         </div>

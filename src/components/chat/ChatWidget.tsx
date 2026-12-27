@@ -5,6 +5,9 @@ import { MessageSquare, X, Send, User, ChevronLeft } from "lucide-react";
 import axios from "axios";
 import { useSession } from "next-auth/react";
 
+/** Abre el chat con una persona desde cualquier pantalla. */
+export const openChat = (userId: string) => window.dispatchEvent(new CustomEvent("open-chat", { detail: userId }));
+
 export default function ChatWidget() {
     const { data: session } = useSession();
     const [isOpen, setIsOpen] = useState(false);
@@ -48,6 +51,22 @@ export default function ChatWidget() {
             fetchContacts();
         }
     }, [isOpen]);
+
+    useEffect(() => {
+        const onOpen = async (e: Event) => {
+            setIsOpen(true);
+            try {
+                const res = await axios.get("/api/chat/contacts");
+                setContacts(res.data);
+                const contact = res.data.find((c: any) => c.id === (e as CustomEvent<string>).detail);
+                if (contact) { setSelectedContact(contact); setView("chat"); }
+            } catch (err) {
+                console.error(err);
+            }
+        };
+        window.addEventListener("open-chat", onOpen);
+        return () => window.removeEventListener("open-chat", onOpen);
+    }, []);
 
     useEffect(() => {
         if (selectedContact) {

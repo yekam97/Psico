@@ -217,6 +217,10 @@ export async function POST(req: NextRequest) {
             }
         });
 
+        // Ya tiene cita con este profesional: sale de su lista de espera (non-blocking)
+        await (prisma as any).waitlist.deleteMany({ where: { companyId, patientId, psychologistId } })
+            .catch((e: unknown) => console.error("Error clearing waitlist (non-blocking):", e));
+
         // Google Calendar integration (non-blocking)
         try {
             const [patient, psychologist] = await Promise.all([

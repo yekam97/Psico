@@ -51,6 +51,25 @@ export default function BookAppointmentPage() {
     const [availableSlots, setAvailableSlots] = useState<string[]>([]);
     const [loadingSlots, setLoadingSlots] = useState(false);
     const [noAvailability, setNoAvailability] = useState(false);
+    const [search, setSearch] = useState("");
+    // Días en los que el paciente ya pidió que le avisen, como "profesional|fecha"
+    const [waiting, setWaiting] = useState<string[]>([]);
+    const [joining, setJoining] = useState(false);
+
+    const clean = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const visibleDoctors = doctors.filter((d) => clean(`${d.name} ${d.specialty}`).includes(clean(search.trim())));
+
+    const joinWaitlist = async () => {
+        setJoining(true);
+        try {
+            await axios.post("/api/patient/waitlist", { psychologistId: selectedDoc.id, date: selectedDate });
+            setWaiting((w) => [...w, `${selectedDoc.id}|${selectedDate}`]);
+        } catch (error: any) {
+            toast.error(error.response?.data?.error || "No se pudo guardar tu solicitud");
+        } finally {
+            setJoining(false);
+        }
+    };
 
     const fetchPsychologists = async () => {
         try {
@@ -126,6 +145,9 @@ export default function BookAppointmentPage() {
                             <input
                                 type="text"
                                 placeholder="Buscar por especialidad o nombre..."
+                                aria-label="Buscar profesional"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
                                 className="w-full pl-12 pr-4 py-4 bg-gray-50 rounded-2xl border border-gray-100 outline-none focus:ring-2 focus:ring-primary/20 text-gray-900"
                             />
                         </div>
@@ -140,8 +162,10 @@ export default function BookAppointmentPage() {
                                     <p className="text-gray-500">No tienes {proLabel.toLowerCase()}s asignados actualmente.</p>
                                     <p className="text-xs text-gray-400 mt-2">Contacta con administración para que te asignen un profesional.</p>
                                 </div>
+                            ) : visibleDoctors.length === 0 ? (
+                                <p className="col-span-full text-center py-12 text-gray-600">Ningún profesional coincide con «{search}».</p>
                             ) : (
-                                doctors.map((doc) => (
+                                visibleDoctors.map((doc) => (
                                     <div
                                         key={doc.id}
                                         onClick={() => handleNext(doc)}
@@ -151,7 +175,6 @@ export default function BookAppointmentPage() {
                                             <div className="w-12 h-12 bg-sage/20 rounded-2xl flex items-center justify-center text-primary font-bold uppercase">
                                                 {doc.name.charAt(0)}
                                             </div>
-                                            <span className="text-xs font-bold text-sage">⭐ {doc.rating}</span>
                                         </div>
                                         <h4 className="font-semibold text-gray-800">{doc.name}</h4>
                                         <p className="text-sm text-gray-500 mt-1">{doc.specialty}</p>
@@ -209,7 +232,12 @@ export default function BookAppointmentPage() {
                             ) : noAvailability ? (
                                 <div className="text-center py-8 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
                                     <p className="text-gray-500">No hay horarios disponibles para esta fecha.</p>
-                                    <p className="text-xs text-gray-400 mt-2">Intenta seleccionar otro día.</p>
+                                    <p className="text-sm text-gray-600 mt-2">Prueba con otro día o entra a la lista de espera.</p>
+                                    {waiting.includes(`${selectedDoc?.id}|${selectedDate}`) ? (
+                                        <p className="mt-4 font-semibold text-gray-800">Estás en la lista. {selectedDoc?.name} verá tu solicitud.</p>
+                                    ) : (
+                                        <button type="button" onClick={joinWaitlist} disabled={joining} className="mt-4 min-h-11 px-5 rounded-xl bg-primary text-white font-semibold disabled:opacity-60">Entrar a la lista de espera</button>
+                                    )}
                                 </div>
                             ) : (
                                 <div className="grid grid-cols-3 gap-3">
