@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import { Loader2, Mic, Square, X } from "lucide-react";
 import { type Area, type Command, type Finding, type Surface, CONDITIONS, parse, surfaceName, title } from "@/lib/voice/parser";
 import { body, eyes, mouth, radar, toothSummary, xray } from "@/lib/voice/scenes";
+import { useDictation } from "./useDictation";
 
 const EXAMPLES: Record<Area, string[]> = {
     dental: ["Caries oclusal y mesial en el 16", "Endodoncia en el 36", "Radiografía del 36"],
@@ -22,18 +23,6 @@ interface VoiceChartProps {
     onSave: (findings: Finding[]) => Promise<Finding[]>;
 }
 
-// La API de voz del navegador no está en los tipos de TypeScript.
-interface Recognition {
-    lang: string; continuous: boolean; interimResults: boolean;
-    start(): void; stop(): void; abort(): void;
-    onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
-    onend: (() => void) | null;
-    onerror: ((e: { error: string }) => void) | null;
-}
-
-const noSubscribe = () => () => { };
-const hasSpeech = () => "SpeechRecognition" in window || "webkitSpeechRecognition" in window;
-
 export default function VoiceChart({ area, saved, onSave }: VoiceChartProps) {
     const [pending, setPending] = useState<Finding[]>([]);
     const [text, setText] = useState("");
@@ -43,15 +32,6 @@ export default function VoiceChart({ area, saved, onSave }: VoiceChartProps) {
     const [surfaces, setSurfaces] = useState<Surface[]>([]);
     const [rx, setRx] = useState<number | null>(null);
     const [saving, setSaving] = useState(false);
-    const [listening, setListening] = useState(false);
-    const canListen = useSyncExternalStore(noSubscribe, hasSpeech, () => false);
-    const recognition = useRef<Recognition | null>(null);
-    const submitRef = useRef<(t: string) => void>(() => { });
-
-    useEffect(() => {
-        return () => { const r = recognition.current; if (r) { r.onend = r.onresult = r.onerror = null; r.abort(); } };
-    }, []);
-
     const all = useMemo(() => [...saved, ...pending.map((p) => ({ ...p, pend: true }))], [saved, pending]);
 
     const svg = area === "dental" ? mouth(all, open, tooth) : area === "psico" ? radar(all) : area === "opto" ? eyes(all) : body(all);
@@ -94,29 +74,11 @@ export default function VoiceChart({ area, saved, onSave }: VoiceChartProps) {
         if (out.length) add(out, err);
         else setMessage({ text: err.join(" "), bad: true });
     };
-    useEffect(() => { submitRef.current = submit; });
-
-    const toggleMic = () => {
-        if (listening) return recognition.current?.stop();
-        const w = window as unknown as Record<string, new () => Recognition>;
-        const r = new (w.SpeechRecognition || w.webkitSpeechRecognition)();
-        r.lang = "es-CO"; r.continuous = true; r.interimResults = true;
-        r.onresult = (e) => {
-            let partial = "";
-            for (let i = e.resultIndex; i < e.results.length; i++) {
-                const t = e.results[i][0].transcript;
-                if (e.results[i].isFinal) submitRef.current(t); else partial += t;
-            }
-            setText(partial);
-        };
-        r.onerror = (e) => {
-            if (e.error === "no-speech" || e.error === "aborted") return;
-            setMessage({ text: e.error === "not-allowed" ? "El navegador no tiene permiso para usar el micrófono." : "El micrófono no respondió. Puedes escribir la orden.", bad: true });
-        };
-        r.onend = () => { setListening(false); setText(""); };
-        recognition.current = r;
-        try { r.start(); setListening(true); } catch { setMessage({ text: "No se pudo iniciar el micrófono.", bad: true }); }
-    };
+    const { supported: canListen, listening, toggle: toggleMic } = useDictation({
+        onFinal: submit,
+        onPartial: setText,
+        onError: (t) => setMessage({ text: t, bad: true }),
+    });
 
     const pickTooth = (target: EventTarget) => {
         const g = (target as Element).closest?.("[data-n]");

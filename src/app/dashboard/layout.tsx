@@ -75,6 +75,7 @@ export default function DashboardLayout({
         ],
         ADMIN: [
             { href: "/dashboard/admin", icon: LayoutDashboard, label: "Vista General" },
+            { href: "/dashboard/admin/agenda", icon: Calendar, label: "Agenda por voz" },
             { href: "/dashboard/admin/users", icon: Users, label: "Gestionar Usuarios" },
             { href: "/dashboard/profile", icon: Settings, label: "Mi Perfil" },
         ],

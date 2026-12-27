@@ -51,16 +51,8 @@ export async function POST(req: NextRequest) {
             where: {
                 psychologistId,
                 status: "SCHEDULED",
-                OR: [
-                    {
-                        startTime: { lte: start },
-                        endTime: { gt: start }
-                    },
-                    {
-                        startTime: { lt: end },
-                        endTime: { gte: end }
-                    }
-                ]
+                startTime: { lt: end },
+                endTime: { gt: start }
             }
         });
 
@@ -82,16 +74,8 @@ export async function POST(req: NextRequest) {
                     companyId,
                     type: "IN_PERSON",
                     status: "SCHEDULED",
-                    OR: [
-                        {
-                            startTime: { lte: start },
-                            endTime: { gt: start }
-                        },
-                        {
-                            startTime: { lt: end },
-                            endTime: { gte: end }
-                        }
-                    ]
+                    startTime: { lt: end },
+                    endTime: { gt: start }
                 }
             });
 
