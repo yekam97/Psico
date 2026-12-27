@@ -17,9 +17,10 @@ interface OdontogramProps {
     /** Debe rechazar la promesa si el servidor no guardó. */
     onAddRecord: (toothNumber: number, procedure: string) => Promise<void>;
     onSaved: () => void;
+    renderTooth?: (tooth: number) => React.ReactNode;
 }
 
-export default function Odontogram({ records, onAddRecord, onSaved }: OdontogramProps) {
+export default function Odontogram({ records, onAddRecord, onSaved, renderTooth }: OdontogramProps) {
     // La API entrega lo más reciente primero; el dibujo necesita el orden real.
     const saved = useMemo(() => [...records].reverse().map((r) => decodeTooth(r.toothNumber, r.procedure)), [records]);
 
@@ -34,7 +35,7 @@ export default function Odontogram({ records, onAddRecord, onSaved }: Odontogram
 
     return (
         <div className="space-y-6">
-            <VoiceChart area="dental" saved={saved} onSave={handleSave} />
+            <VoiceChart area="dental" saved={saved} onSave={handleSave} renderTooth={renderTooth} />
             <div className="bg-white p-5 md:p-8 rounded-3xl border border-gray-200 shadow-sm">
             <div className="space-y-3">
                 <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Historial de procedimientos</h4>

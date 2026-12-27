@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth-options";
 import prisma from "@/lib/prisma";
+import { profilesInCenter } from "@/lib/center-scope";
 import { createGoogleCalendarEvent } from "@/lib/google-calendar";
 import { formatInTimeZone } from "date-fns-tz";
 import { es } from "date-fns/locale";
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
             (prisma.company as any).findUnique({ where: { id: companyId }, select: { specialty: true } }),
             (prisma as any).appointment.findMany({
                 where: { companyId, startTime: { gte: start, lte: end } },
-                include: { patient: name, psychologist: name },
+                include: { patient: { select: { phone: true, user: { select: { name: true } } } }, psychologist: name },
                 orderBy: { startTime: "asc" }
             }),
             (prisma as any).profile.findMany({
@@ -64,6 +65,8 @@ export async function GET(req: NextRequest) {
                 patientId: a.patientId,
                 professionalId: a.psychologistId,
                 patient: a.patient.user.name || "Sin nombre",
+                phone: a.patient.phone,
+                confirmed: !!a.confirmedAt,
                 professional: a.psychologist.user.name || "Sin nombre",
                 start: formatClinicTime(a.startTime),
                 end: formatClinicTime(a.endTime),
@@ -134,6 +137,10 @@ export async function POST(req: NextRequest) {
     }
 
     try {
+        if (!(await profilesInCenter([patientId], companyId, "PATIENT")) || !(await profilesInCenter([psychologistId], companyId, "PSYCHOLOGIST"))) {
+            return NextResponse.json({ error: "El paciente o el profesional no pertenece a tu centro" }, { status: 400 });
+        }
+
         const company = await (prisma.company as any).findUnique({
             where: { id: companyId },
             select: { specialty: true, physicalRooms: true }

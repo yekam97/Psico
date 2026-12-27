@@ -40,6 +40,9 @@ export async function POST(req: NextRequest) {
     const companyId = (session.user as any).companyId;
 
     try {
+        const receiver = await prisma.user.findFirst({ where: { id: receiverId ?? "", companyId }, select: { id: true } });
+        if (!receiver) return NextResponse.json({ error: "Contacto no encontrado" }, { status: 404 });
+
         const message = await (prisma as any).message.create({
             data: {
                 content,

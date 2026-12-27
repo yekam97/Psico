@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth-options";
 import prisma from "@/lib/prisma";
+import { decryptText, encryptText } from "@/lib/clinical-crypto";
 
 // Both the assigned professional AND the center's admin can read/write
 // clinical notes. Admin access exists specifically for plans without
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ pati
             orderBy: { createdAt: "desc" }
         });
 
-        return NextResponse.json(notes);
+        return NextResponse.json(notes.map((n: any) => ({ ...n, content: decryptText(n.content) })));
     } catch (error) {
         return NextResponse.json({ error: "Error fetching notes" }, { status: 500 });
     }
@@ -99,11 +100,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pat
                 patientId,
                 psychologistId,
                 companyId,
-                content
+                content: encryptText(content)
             }
         });
 
-        return NextResponse.json(note);
+        return NextResponse.json({ ...note, content });
     } catch (error) {
         return NextResponse.json({ error: "Error creating note" }, { status: 500 });
     }

@@ -100,7 +100,10 @@ export default function LoginPage() {
                 </form>
 
                 <p className="text-center mt-8 text-gray-500 dark:text-gray-400 text-xs">
-                    Solo administradores pueden crear nuevas cuentas.
+                    Si eres paciente o profesional, tu centro crea tu cuenta.
+                </p>
+                <p className="text-center mt-2 text-sm text-gray-700 dark:text-gray-300">
+                    ¿Tienes un centro? <Link href="/registro" className="font-semibold text-primary dark:text-primary-light">Créalo gratis</Link> · <Link href="/ayuda" className="font-semibold text-primary dark:text-primary-light">Ayuda</Link>
                 </p>
             </div>
         </div>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-const CONTACT_EMAIL = "hola@healthsaas.com";
+const CONTACT_EMAIL = "yeisongamba97@gmail.com";
 
 export default function ContactForm() {
     const [name, setName] = useState("");

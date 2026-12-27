@@ -5,7 +5,7 @@ import axios from "axios";
 import { formatInTimeZone } from "date-fns-tz";
 import { ChevronLeft, ChevronRight, Loader2, Mic, Square, Video, X } from "lucide-react";
 import { CLINIC_TIMEZONE } from "@/lib/timezone";
-import { type Action, type Appt, type Choice, type Day, addDays, dayName, describeAction, minutes, readOrder, resolveOrder, time12, warnings } from "@/lib/voice/agenda";
+import { type Action, type Appt, type Choice, type Day, addDays, dayName, describeAction, minutes, readOrder, resolveOrder, time12, warnings, whatsappLink } from "@/lib/voice/agenda";
 import { useDictation } from "@/components/voice/useDictation";
 
 const clinicNow = () => {
@@ -216,7 +216,7 @@ export default function VoiceAgenda() {
                                             className={`text-left rounded-xl px-3 py-2 min-h-11 ${st.look} ${change ? "pend" : ""} ${selected === a.id ? "ring-2 ring-offset-2 ring-secondary" : ""}`}>
                                             <span className="font-semibold break-words">{a.patient}</span>
                                             <span className="block text-sm">{a.start.endsWith(":00") ? "" : `${time12(a.start)}, `}{a.professional}{a.type === "VIRTUAL" && <Video size={14} className="inline ml-1.5" aria-label="Virtual" />}</span>
-                                            <span className="block text-sm font-medium">{st.label}{a.status === "SCHEDULED" && a.arrivedAt && !change ? ` desde las ${time12(a.arrivedAt)}` : ""}</span>
+                                            <span className="block text-sm font-medium">{st.label}{a.status === "SCHEDULED" && a.confirmed && !a.arrivedAt && !change ? ", confirmada" : ""}{a.status === "SCHEDULED" && a.arrivedAt && !change ? ` desde las ${time12(a.arrivedAt)}` : ""}</span>
                                         </button>
                                     );
                                 })}
@@ -235,6 +235,9 @@ export default function VoiceAgenda() {
                                                 <button key={k} type="button" onClick={() => add(k === "cancel" ? { k, date, appt: picked, reason: "" } : { k, date, appt: picked })}
                                                     className="min-h-11 px-4 rounded-xl border border-gray-300 text-sm font-medium text-gray-900 hover:border-primary">{l}</button>
                                             ))}
+                                        {date >= today && whatsappLink(picked, date) && (
+                                            <a href={whatsappLink(picked, date)!} target="_blank" rel="noopener noreferrer" className="min-h-11 px-4 rounded-xl border border-gray-300 text-sm font-medium text-gray-900 hover:border-primary flex items-center">Recordar por WhatsApp</a>
+                                        )}
                                     </div>
                                 )}
                             </div>

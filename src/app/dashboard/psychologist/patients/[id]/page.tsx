@@ -9,6 +9,7 @@ import { es } from "date-fns/locale";
 import { useBranding } from "@/components/providers/BrandingProvider";
 import { sessionLabel } from "@/lib/specialty";
 import ClinicalDocumentationPanel from "@/components/clinical/ClinicalDocumentationPanel";
+import PatientFile from "@/components/patient-file/PatientFile";
 
 interface PatientDetailProps {
     params: Promise<{ id: string }>;
@@ -85,8 +86,10 @@ export default function PatientDetailPage({ params }: PatientDetailProps) {
 
                 {/* Clinical Documentation Section — odontogram/optometry record for
                     specialties whose plan includes it, free-text notes otherwise */}
-                <div className="lg:col-span-2 space-y-8">
-                    <ClinicalDocumentationPanel patientId={id} specialty={branding.specialty} modules={branding.modules} />
+                <div className="lg:col-span-2 space-y-8 min-w-0">
+                    <PatientFile patientId={id} patientName={patient.name || ""} specialty={branding.specialty}>
+                        <ClinicalDocumentationPanel patientId={id} specialty={branding.specialty} modules={branding.modules} />
+                    </PatientFile>
                 </div>
             </div>
         </div>

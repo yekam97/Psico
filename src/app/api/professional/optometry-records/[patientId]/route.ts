@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth-options";
 import prisma from "@/lib/prisma";
+import { decryptText, encryptText } from "@/lib/clinical-crypto";
 import { hasModule, PLAN_MODULES } from "@/lib/specialty";
 
 // Optometry refraction records — same shape/auth pattern as tooth-records
@@ -46,7 +47,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ pati
             orderBy: { createdAt: "desc" }
         });
 
-        return NextResponse.json(records);
+        return NextResponse.json(records.map((r: any) => ({ ...r, notes: r.notes && decryptText(r.notes) })));
     } catch (error) {
         console.error("Error fetching optometry records:", error);
         return NextResponse.json({ error: "Error fetching optometry records" }, { status: 500 });
@@ -111,7 +112,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pat
                 doctorId,
                 companyId,
                 appointmentId: appointmentId || null,
-                notes: notes || null,
+                notes: notes ? encryptText(notes) : null,
                 odSphere: refraction.odSphere || null,
                 odCylinder: refraction.odCylinder || null,
                 odAxis: refraction.odAxis || null,
@@ -123,7 +124,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pat
             }
         });
 
-        return NextResponse.json(record);
+        return NextResponse.json({ ...record, notes: notes || null });
     } catch (error) {
         console.error("Error creating optometry record:", error);
         return NextResponse.json({ error: "Error creating optometry record" }, { status: 500 });

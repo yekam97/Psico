@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth-options";
 import prisma from "@/lib/prisma";
+import { decryptText, encryptText } from "@/lib/clinical-crypto";
 import { hasModule, PLAN_MODULES } from "@/lib/specialty";
 
 // Odontogram entries — same assignment/company guard pattern as clinical
@@ -48,7 +49,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ pati
             orderBy: { createdAt: "desc" }
         });
 
-        return NextResponse.json(records);
+        return NextResponse.json(records.map((r: any) => ({ ...r, procedure: decryptText(r.procedure) })));
     } catch (error) {
         console.error("Error fetching tooth records:", error);
         return NextResponse.json({ error: "Error fetching tooth records" }, { status: 500 });
@@ -110,12 +111,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pat
                 doctorId,
                 companyId,
                 toothNumber: Number(toothNumber),
-                procedure: procedure.trim(),
+                procedure: encryptText(procedure.trim()),
                 appointmentId: appointmentId || null
             }
         });
 
-        return NextResponse.json(record);
+        return NextResponse.json({ ...record, procedure: procedure.trim() });
     } catch (error) {
         console.error("Error creating tooth record:", error);
         return NextResponse.json({ error: "Error creating tooth record" }, { status: 500 });

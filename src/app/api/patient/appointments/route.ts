@@ -19,13 +19,18 @@ export async function POST(req: NextRequest) {
 
     const patientId = (session.user as any).profileId;
     const companyId = (session.user as any).companyId;
-    const { psychologistId, startTime, duration, type, notes } = await req.json();
+    const { psychologistId, startTime, type, notes } = await req.json();
 
     if (!psychologistId || !startTime) {
         return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
     try {
+        const assigned = await (prisma as any).patientPsychologist.findFirst({ where: { patientId, psychologistId } });
+        if (!assigned) {
+            return NextResponse.json({ error: "Ese profesional no está asignado a ti" }, { status: 403 });
+        }
+
         const company = await (prisma.company as any).findUnique({
             where: { id: companyId },
             select: { specialty: true }
@@ -44,7 +49,7 @@ export async function POST(req: NextRequest) {
         }
 
         const start = parseClinicDateTime(startTime);
-        const end = new Date(start.getTime() + (duration || 60) * 60000);
+        const end = new Date(start.getTime() + 60 * 60000);
 
         // Psychologist Overlap Check
         const overlappingPsychologistAppt = await (prisma as any).appointment.findFirst({

@@ -29,6 +29,18 @@ model Company {
   waitlistEntries Waitlist[]
   toothRecords    ToothRecord[]
   optometryRecords OptometryRecord[]
+  // Datos que aparecen en documentos y en el RDA
+  taxId           String?
+  habilitationCode String?
+  address         String?
+  phone           String?
+  // Precio en pesos por hallazgo dental, p. ej. {"caries": 120000}
+  priceList       Json?
+  images          ClinicalImage[]
+  budgets         Budget[]
+  payments        Payment[]
+  consentForms    ConsentForm[]
+  documents       ClinicalDocument[]
   plan            Plan?          @relation(fields: [planId], references: [id])
 }
 
@@ -77,6 +89,24 @@ model Profile {
   specialty             String?
   bio                   String?
   hasConsented          Boolean               @default(false)
+  documentType          String?
+  documentNumber        String?
+  birthDate             String? // "YYYY-MM-DD"
+  sex                   String? // "M" o "F", como en el documento
+  address               String?
+  municipality          String?
+  insurer               String? // EPS o aseguradora
+  allergies             String?
+  whatsappOptIn         Boolean               @default(false)
+  // Solo profesionales: registro profesional y firma (imagen PNG en data URL)
+  license               String?
+  signature             String?
+  images                ClinicalImage[]
+  budgets               Budget[]
+  payments              Payment[]
+  consentForms          ConsentForm[]
+  documents             ClinicalDocument[]    @relation("PatientDocuments")
+  issuedDocuments       ClinicalDocument[]    @relation("IssuedDocuments")
   appointments          Appointment[]         @relation("PatientAppointments")
   doctorEvents          Appointment[]         @relation("DoctorAppointments")
   availabilities        Availability[]
@@ -117,6 +147,8 @@ model Appointment {
   googleEventId      String?
   notes              String?
   cancellationReason String?
+  confirmedAt        DateTime?
+  whatsappSentAt     DateTime?
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
   company            Company           @relation(fields: [companyId], references: [id])
@@ -218,6 +250,101 @@ model OptometryRecord {
   patient        Profile      @relation("PatientOptometryRecords", fields: [patientId], references: [id])
   doctor         Profile      @relation("DoctorOptometryRecords", fields: [doctorId], references: [id])
   appointment    Appointment? @relation(fields: [appointmentId], references: [id])
+}
+
+// Foto o radiografía del paciente. Vive en la base de datos, no en un enlace
+// público: solo se entrega por /api/clinical/images/[id] tras revisar permisos.
+model ClinicalImage {
+  id          String    @id @default(cuid())
+  companyId   String
+  patientId   String
+  authorName  String
+  kind        String // XRAY | PHOTO
+  toothNumber Int?
+  caption     String?
+  mime        String
+  data        Bytes
+  createdAt   DateTime  @default(now())
+  voidedAt    DateTime?
+  company     Company   @relation(fields: [companyId], references: [id])
+  patient     Profile   @relation(fields: [patientId], references: [id])
+
+  @@index([patientId])
+}
+
+// items: [{ name, tooth, price }] en pesos enteros
+model Budget {
+  id         String    @id @default(cuid())
+  companyId  String
+  patientId  String
+  authorName String
+  status     String    @default("SENT") // SENT | ACCEPTED | REJECTED | VOID
+  items      Json
+  total      Int
+  notes      String?
+  decidedAt  DateTime?
+  decidedBy  String?
+  createdAt  DateTime  @default(now())
+  company    Company   @relation(fields: [companyId], references: [id])
+  patient    Profile   @relation(fields: [patientId], references: [id])
+
+  @@index([patientId])
+}
+
+// Pago recibido por el centro. No cobra: solo deja constancia.
+model Payment {
+  id         String    @id @default(cuid())
+  companyId  String
+  patientId  String
+  authorName String
+  amount     Int
+  method     String // CASH | CARD | TRANSFER | OTHER
+  note       String?
+  createdAt  DateTime  @default(now())
+  voidedAt   DateTime?
+  company    Company   @relation(fields: [companyId], references: [id])
+  patient    Profile   @relation(fields: [patientId], references: [id])
+
+  @@index([patientId])
+  @@index([companyId, createdAt])
+}
+
+model ConsentForm {
+  id          String    @id @default(cuid())
+  companyId   String
+  patientId   String
+  authorName  String
+  title       String
+  body        String
+  signerName  String?
+  signerId    String? // documento de quien firma
+  signature   String?
+  signedAt    DateTime?
+  signedBy    String? // usuario de la sesión en que se firmó
+  ipAddress   String?
+  contentHash String?
+  voidedAt    DateTime?
+  createdAt   DateTime  @default(now())
+  company     Company   @relation(fields: [companyId], references: [id])
+  patient     Profile   @relation(fields: [patientId], references: [id])
+
+  @@index([patientId])
+}
+
+model ClinicalDocument {
+  id             String    @id @default(cuid())
+  companyId      String
+  patientId      String
+  professionalId String
+  kind           String // PRESCRIPTION | CERTIFICATE | RDA
+  content        String // JSON, cifrado si hay clave
+  createdAt      DateTime  @default(now())
+  voidedAt       DateTime?
+  company        Company   @relation(fields: [companyId], references: [id])
+  patient        Profile   @relation("PatientDocuments", fields: [patientId], references: [id])
+  professional   Profile   @relation("IssuedDocuments", fields: [professionalId], references: [id])
+
+  @@index([patientId])
 }
 
 model Waitlist {

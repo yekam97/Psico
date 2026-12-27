@@ -27,7 +27,7 @@ export default function AboutPage() {
             {/* Hero Section */}
             <section className="py-24 px-8 max-w-7xl mx-auto text-center space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
                 <div className="inline-flex items-center gap-2 bg-secondary/10 text-secondary px-4 py-2 rounded-full text-xs font-bold uppercase tracking-widest">
-                    <Sparkles size={14} /> Nuestra Propósito
+                    <Sparkles size={14} /> Nuestro Propósito
                 </div>
                 <h1 className="text-5xl md:text-7xl font-light text-gray-900 leading-tight max-w-4xl mx-auto">
                     Tecnología que cuida a <span className="italic text-primary">quienes cuidan.</span>
@@ -45,14 +45,14 @@ export default function AboutPage() {
                             <Zap size={32} />
                         </div>
                         <h3 className="text-2xl font-light text-primary mb-4">Eficiencia Operativa</h3>
-                        <p className="text-gray-500 text-sm leading-relaxed">Optimizamos tu flujo de trabajo reduciendo el tiempo dedicado a tareas administrativas en un 40%.</p>
+                        <p className="text-gray-500 text-sm leading-relaxed">Reduce el tiempo que dedicas a tareas administrativas. <Link href="/#ahorro" className="font-semibold text-primary underline">Calcula cuánto con tus datos</Link>.</p>
                     </div>
                     <div className="p-10 bg-white rounded-[2.5rem] shadow-sm border border-gray-100 hover:border-secondary/20 transition-all group">
                         <div className="w-16 h-16 bg-secondary/10 rounded-2xl flex items-center justify-center text-secondary mb-6 group-hover:scale-110 transition-transform">
                             <Lock size={32} />
                         </div>
                         <h3 className="text-2xl font-light text-primary mb-4">Seguridad Total</h3>
-                        <p className="text-gray-500 text-sm leading-relaxed">Tus historias clínicas están protegidas con los más altos estándares de cifrado y cumplimiento legal.</p>
+                        <p className="text-gray-500 text-sm leading-relaxed">Tus historias clínicas están protegidas: viajan cifradas y cada persona entra con su propia cuenta y rol.</p>
                     </div>
                     <div className="p-10 bg-white rounded-[2.5rem] shadow-sm border border-gray-100 hover:border-tertiary/20 transition-all group">
                         <div className="w-16 h-16 bg-tertiary/10 rounded-2xl flex items-center justify-center text-tertiary mb-6 group-hover:scale-110 transition-transform">
@@ -73,7 +73,7 @@ export default function AboutPage() {
                             {[
                                 { title: "Enfoque en el paciente", desc: "Digitalizamos procesos para que la atención humana sea siempre la prioridad." },
                                 { title: "Simple e intuitivo", desc: "Sin curvas de aprendizaje complejas. Todo funciona como lo esperas." },
-                                { title: "Soporte Local", desc: "Acompañamos a nuestros clientes con un equipo humano real disponible 24/7." }
+                                { title: "Soporte Local", desc: "Centro de ayuda disponible 24/7 y un equipo humano que responde tus mensajes." }
                             ].map((item, id) => (
                                 <div key={id} className="flex gap-4">
                                     <div className="mt-1"><Target className="text-primary" size={20} /></div>
@@ -98,7 +98,7 @@ export default function AboutPage() {
                 <div className="max-w-4xl mx-auto bg-gray-900 text-white p-12 md:p-20 rounded-[3rem] shadow-2xl relative overflow-hidden text-center">
                     <div className="absolute top-0 left-0 w-64 h-64 bg-primary/10 rounded-full -ml-20 -mt-20 blur-3xl opacity-50" />
                     <h2 className="text-3xl md:text-5xl font-light mb-10">Únete a la nueva era de la <span className="text-secondary">gestión psicológica.</span></h2>
-                    <Link href="/#contacto" className="bg-primary text-white px-12 py-5 rounded-2xl font-bold hover:bg-primary-dark transition-all inline-block shadow-lg">
+                    <Link href="/registro" className="bg-primary text-white px-12 py-5 rounded-2xl font-bold hover:bg-primary-dark transition-all inline-block shadow-lg">
                         Prueba Gratuita
                     </Link>
                 </div>

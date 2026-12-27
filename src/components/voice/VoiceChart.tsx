@@ -21,9 +21,11 @@ interface VoiceChartProps {
     saved: Finding[];
     /** Guarda y devuelve los hallazgos que NO se pudieron guardar. */
     onSave: (findings: Finding[]) => Promise<Finding[]>;
+    /** Contenido extra para el diente elegido, p. ej. sus radiografías. */
+    renderTooth?: (tooth: number) => React.ReactNode;
 }
 
-export default function VoiceChart({ area, saved, onSave }: VoiceChartProps) {
+export default function VoiceChart({ area, saved, onSave, renderTooth }: VoiceChartProps) {
     const [pending, setPending] = useState<Finding[]>([]);
     const [text, setText] = useState("");
     const [message, setMessage] = useState<{ text: string; bad?: boolean }>({ text: "" });
@@ -111,6 +113,7 @@ export default function VoiceChart({ area, saved, onSave }: VoiceChartProps) {
             </div>
 
             <div className="p-4 md:p-6 space-y-4">
+                {area === "dental" && tooth && renderTooth?.(tooth)}
                 {area === "dental" && tooth && (
                     <div className="space-y-3">
                         <div className="flex items-center justify-between">

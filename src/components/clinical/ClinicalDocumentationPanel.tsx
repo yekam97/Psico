@@ -10,6 +10,7 @@ import { isDentalSpecialty, isOptometrySpecialty, hasModule, PLAN_MODULES } from
 import Odontogram, { ToothRecordEntry } from "@/components/dental/Odontogram";
 import OptometryRecordPanel, { OptometryRecordEntry } from "@/components/optometry/OptometryRecordPanel";
 import VoiceChart from "@/components/voice/VoiceChart";
+import { ToothImages } from "@/components/patient-file/Images";
 import { decodeNote, describe, signed, type Finding } from "@/lib/voice/parser";
 
 const num = (v: string | null) => {
@@ -188,7 +189,7 @@ export default function ClinicalDocumentationPanel({ patientId, specialty, modul
         return (
             <div className="space-y-6">
                 {attributionPicker}
-                <Odontogram records={toothRecords} onAddRecord={handleAddToothRecord} onSaved={() => fetchData(true)} />
+                <Odontogram records={toothRecords} onAddRecord={handleAddToothRecord} onSaved={() => fetchData(true)} renderTooth={(tooth) => <ToothImages patientId={patientId} tooth={tooth} />} />
             </div>
         );
     }

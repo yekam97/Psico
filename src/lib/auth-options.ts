@@ -21,10 +21,10 @@ export const authOptions: NextAuthOptions = {
                 }
 
                 try {
-                    const user = await prisma.user.findUnique({
-                        where: { email: credentials.email },
-                        include: { profile: true }
-                    });
+                    // El registro guarda el correo en minúsculas; las cuentas
+                    // anteriores pueden tener mayúsculas, así que van primero.
+                    const byEmail = (email: string) => prisma.user.findUnique({ where: { email }, include: { profile: true } });
+                    const user = await byEmail(credentials.email) ?? await byEmail(credentials.email.trim().toLowerCase());
 
                     if (user && await compare(credentials.password, user.password)) {
                         if (!(user as any).portalAccess) {

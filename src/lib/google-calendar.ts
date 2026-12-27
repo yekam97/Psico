@@ -97,3 +97,22 @@ export async function deleteGoogleCalendarEvent(eventId: string): Promise<boolea
         return false;
     }
 }
+
+export async function moveGoogleCalendarEvent(eventId: string, start: Date, end: Date): Promise<boolean> {
+    const calendar = google.calendar({ version: "v3", auth: getCalendarAuth() });
+    try {
+        await calendar.events.patch({
+            calendarId: process.env.GOOGLE_CALENDAR_ID || "primary",
+            eventId,
+            requestBody: {
+                start: { dateTime: start.toISOString(), timeZone: "America/Bogota" },
+                end: { dateTime: end.toISOString(), timeZone: "America/Bogota" },
+            },
+            sendUpdates: process.env.GOOGLE_IMPERSONATE_EMAIL ? "all" : "none",
+        });
+        return true;
+    } catch (error) {
+        console.error("Error moving Google Calendar event:", error);
+        return false;
+    }
+}

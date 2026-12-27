@@ -66,7 +66,7 @@ export default function PrivacyPage() {
                             En cumplimiento con la Ley de Protección de Datos, garantizamos que la información clínica y personal es tratada con los más altos protocolos de seguridad digital.
                         </p>
                         <p>
-                            Los datos almacenados en nuestra plataforma son cifrados de extremo a extremo. Los psicólogos solo tienen acceso a la historia clínica de los pacientes asignados a su agenda.
+                            Los datos viajan cifrados entre tu dispositivo y nuestra plataforma. Los psicólogos solo tienen acceso a la historia clínica de los pacientes asignados a su agenda.
                         </p>
                     </section>
 

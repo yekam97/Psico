@@ -314,3 +314,10 @@ Datos para login:
 - [x] ~~**Integración con Google Calendar:** Generar links de Google Meet automáticamente para las citas virtuales y sincronizar con el calendario personal del psicólogo.~~ (Implementado: eventos se crean en Google Calendar con attendees y descripción. ⚠️ Google Meet requiere Domain-Wide Delegation en Google Workspace Admin para generar links automáticamente)
 - [x] **Disponibilidad del psicólogo en el agendamiento:** ~~La disponibilidad configurada por el psicólogo no se refleja en ninguna de las pantallas de agendamiento.~~ (Implementado para paciente y admin: el booking consulta `/api/patient/availability/[psychologistId]` o `/api/admin/availability/[psychologistId]` que filtra por disponibilidad real, excluye citas existentes y aplica regla de 1h mínimo. Psicólogo no aplica porque no agenda citas)
 - [ ] **Notificaciones de citas vía WhatsApp:** Enviar recordatorios o confirmaciones de cita por WhatsApp a pacientes y psicólogos.
+
+## Variables opcionales y publicación
+
+- `CLINICAL_KEY`: activa el cifrado de notas, odontograma, imágenes, documentos y firmas (mínimo 32 caracteres). **Si se pierde o se cambia, lo cifrado no se puede recuperar.** Lo ya guardado se cifra por tandas en la tarea diaria.
+- `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE` (y `WHATSAPP_TEMPLATE_LANG`, por defecto `es`): recordatorios por WhatsApp. La plantilla lleva tres variables: paciente, profesional y fecha.
+- `CRON_SECRET`: solo Vercel puede ejecutar la tarea diaria (`/api/cron/reminders`).
+- Al publicar en producción, `scripts/sync-db.mjs` aplica `prisma/schema.prisma` a la base. Si un cambio borrara datos, se detiene y la publicación falla.

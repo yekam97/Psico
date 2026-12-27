@@ -3,6 +3,7 @@
 // la cruza con los pacientes y citas reales. Si algo es ambiguo, devuelve
 // opciones para elegir; nunca adivina entre dos personas.
 import { nums, plain } from "./parser";
+import { internationalPhone } from "../whatsapp";
 
 export interface Person { id: string; name: string; email?: string }
 export interface Patient extends Person { remaining: number; professionalIds: string[] }
@@ -10,7 +11,7 @@ export type Status = "SCHEDULED" | "COMPLETED" | "CANCELLED" | "NOSHOW";
 export interface Appt {
     id: string; patientId: string; professionalId: string; patient: string; professional: string;
     start: string; end: string; // "HH:mm" en hora de la clínica
-    status: Status; type: "IN_PERSON" | "VIRTUAL"; arrivedAt: string | null;
+    status: Status; type: "IN_PERSON" | "VIRTUAL"; arrivedAt: string | null; phone?: string | null; confirmed?: boolean;
 }
 export interface Hours { professionalId: string; startTime: string; endTime: string }
 export interface Day { date: string; appointments: Appt[]; patients: Patient[]; professionals: Person[]; hours: Hours[]; sessionsLabel: string }
@@ -41,6 +42,14 @@ export const time12 = (t: string) => {
 };
 export const dayName = (date: string) =>
     new Date(`${date}T12:00:00Z`).toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+/** Enlace de WhatsApp con el recordatorio escrito; null si el teléfono no sirve. */
+export function whatsappLink(a: Appt, date: string): string | null {
+    const phone = internationalPhone(a.phone);
+    if (!phone) return null;
+    const text = `Hola, ${a.patient}. Te recordamos tu cita con ${a.professional} el ${dayName(date)} a las ${time12(a.start)}. ¿Nos confirmas tu asistencia?`;
+    return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+}
 
 /** Busca una fecha en la frase y la quita. */
 function takeDate(s: string, today: string, shown: string): { rest: string; date: string; found: boolean; error?: string } {

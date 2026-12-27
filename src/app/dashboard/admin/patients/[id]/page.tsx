@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useBranding } from "@/components/providers/BrandingProvider";
 import { sessionLabel } from "@/lib/specialty";
 import ClinicalDocumentationPanel from "@/components/clinical/ClinicalDocumentationPanel";
+import PatientFile from "@/components/patient-file/PatientFile";
 
 interface PatientDetailProps {
     params: Promise<{ id: string }>;
@@ -86,13 +87,15 @@ export default function AdminPatientDetailPage({ params }: PatientDetailProps) {
                     </div>
                 </div>
 
-                <div className="lg:col-span-2 space-y-8">
+                <div className="lg:col-span-2 space-y-8 min-w-0">
+                    <PatientFile patientId={id} patientName={patient.name || ""} specialty={branding.specialty} admin professionals={assignedProfessionals}>
                     <ClinicalDocumentationPanel
                         patientId={id}
                         specialty={branding.specialty}
                         modules={branding.modules}
                         assignedProfessionals={assignedProfessionals}
                     />
+                    </PatientFile>
                 </div>
             </div>
         </div>

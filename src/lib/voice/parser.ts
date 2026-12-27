@@ -98,6 +98,8 @@ export function parse(raw: string, area: Area): { out: Finding[]; cmd?: Command;
 
 const SURFACE_NAMES: Record<Surface, string> = { O: "oclusal", M: "mesial", D: "distal", V: "vestibular", L: "palatina" };
 export const SCALE_LABELS: Record<string, string> = { animo: "Ánimo", ansiedad: "Ansiedad", sueno: "Sueño", energia: "Energía", apoyo: "Apoyo" };
+/** Numeración FDI de dientes permanentes: 11-18, 21-28, 31-38, 41-48. */
+export const isTooth = (n: number) => Number.isInteger(n) && n > 10 && n < 49 && n % 10 > 0 && n % 10 < 9;
 export const CONDITIONS = COND.map(([c]) => c);
 
 export const surfaceName = (s: Surface, tooth: number) =>

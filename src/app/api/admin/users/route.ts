@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth-options";
 import prisma from "@/lib/prisma";
+import { CENTER_ROLES, profilesInCenter, withoutPassword } from "@/lib/center-scope";
 import { Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -18,7 +19,7 @@ export async function GET() {
 
     try {
         const users = await prisma.user.findMany({
-            where: { companyId },
+            where: { companyId, role: { not: "SUPER_ADMIN" } },
             include: {
                 profile: {
                     include: {
@@ -40,7 +41,7 @@ export async function GET() {
             orderBy: { createdAt: 'desc' }
         });
 
-        return NextResponse.json(users);
+        return NextResponse.json(users.map(withoutPassword));
     } catch (error) {
         console.error("Error fetching users:", error);
         return NextResponse.json({ error: "Error fetching users" }, { status: 500 });
@@ -56,6 +57,12 @@ export async function POST(req: NextRequest) {
 
     const companyId = (session.user as any).companyId;
     const { email, password, name, role, psychologistIds, phone } = await req.json();
+    if (!CENTER_ROLES.includes(role)) {
+        return NextResponse.json({ error: "Rol no válido" }, { status: 400 });
+    }
+    if (role === "PATIENT" && psychologistIds?.length && !(await profilesInCenter(psychologistIds.slice(0, 2), companyId, "PSYCHOLOGIST"))) {
+        return NextResponse.json({ error: "Ese profesional no pertenece a tu centro" }, { status: 400 });
+    }
 
     try {
         let portalAccess = true;
@@ -136,7 +143,7 @@ export async function POST(req: NextRequest) {
             return user;
         });
 
-        return NextResponse.json(newUser);
+        return NextResponse.json(withoutPassword(newUser));
     } catch (error: any) {
         console.error("Error creating user:", error);
         if (error.code === 'P2002') {

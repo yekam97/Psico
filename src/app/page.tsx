@@ -1,6 +1,9 @@
 import Link from "next/link";
 import Logo from "@/components/Logo";
 import ContactForm from "@/components/landing/ContactForm";
+import SavingsCalculator from "@/components/landing/SavingsCalculator";
+import { mouth } from "@/lib/voice/scenes";
+import { decodeTooth } from "@/lib/voice/parser";
 import {
   Calendar,
   Video,
@@ -10,14 +13,20 @@ import {
   CheckCircle2
 } from "lucide-react";
 
+// Boca de ejemplo: el mismo dibujo que usa la historia clínica.
+const DEMO_MOUTH = mouth([decodeTooth(16, "Caries oclusal y mesial"), decodeTooth(11, "Corona"), decodeTooth(24, "Resina distal"), decodeTooth(36, "Endodoncia")], true, 16)
+  .replace(/ tabindex="0" role="button"/g, "");
+
 export default function Home() {
   return (
     <div className="min-h-screen bg-[#fcfdfc] text-[#2c3e50] selection:bg-primary/20">
       {/* Navigation */}
       <nav className="flex items-center justify-between px-8 py-6 md:px-16 sticky top-0 bg-white/80 backdrop-blur-md z-50">
         <Logo brandSubtitle="Gestión de Centros" />
+        <Link href="/login" className="md:hidden min-h-11 flex items-center font-bold text-primary">Acceso</Link>
         <div className="hidden space-x-8 md:flex items-center">
           <Link href="/about" className="hover:text-primary transition-colors font-medium">Nosotros</Link>
+          <Link href="/ayuda" className="hover:text-primary transition-colors font-medium">Ayuda</Link>
           <Link href="/login" className="bg-primary text-white px-6 py-2 rounded-full hover:bg-primary-dark transition-all shadow-md font-bold">
             Acceso
           </Link>
@@ -38,7 +47,7 @@ export default function Home() {
               HealthSaaS es el ecosistema digital diseñado para simplificar la administración de centros de salud — psicología, odontología, ortodoncia y otras especialidades. Citas, historias clínicas y telemedicina en un solo lugar.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 pt-4">
-              <Link href="/login" className="bg-primary text-white px-10 py-5 rounded-2xl text-lg font-bold shadow-xl hover:translate-y-[-2px] hover:shadow-2xl transition-all text-center">
+              <Link href="/registro" className="bg-primary text-white px-10 py-5 rounded-2xl text-lg font-bold shadow-xl hover:translate-y-[-2px] hover:shadow-2xl transition-all text-center">
                 Comenzar Gratis
               </Link>
               <Link href="#contacto" className="border border-gray-200 px-10 py-5 rounded-2xl text-lg font-medium hover:bg-gray-50 transition-all text-center">
@@ -89,8 +98,6 @@ export default function Home() {
           <p className="text-center text-xs font-bold text-gray-400 uppercase tracking-[0.3em] mb-12">Centros que potencian su gestión con nosotros</p>
           <div className="flex flex-wrap justify-center gap-12 md:gap-24 opacity-40 grayscale hover:grayscale-0 transition-all duration-500">
             <div className="text-2xl font-serif font-bold italic">Minerva</div>
-            <div className="text-2xl font-serif font-bold">Briolight</div>
-            <div className="text-2xl font-serif font-bold tracking-tighter">LOGYCA</div>
             <div className="text-2xl font-serif font-bold">PsicoRed</div>
           </div>
         </div>
@@ -107,7 +114,7 @@ export default function Home() {
             {[
               {
                 title: "Agenda Médica",
-                desc: "Gestión de citas con recordatorios automáticos y política de cancelación de 12 horas.",
+                desc: "Gestión de citas con recordatorios automáticos el día anterior y política de cancelación de 12 horas.",
                 icon: <Calendar className="text-primary" size={32} />
               },
               {
@@ -133,6 +140,26 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Historia por voz */}
+      <section className="bg-[#0e2639] text-white px-6 md:px-16 py-20">
+        <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-10 items-center">
+          <div className="space-y-5">
+            <h2 className="text-4xl md:text-5xl font-light leading-tight">Dices «caries en el 16» y el diente se pinta</h2>
+            <p className="text-lg text-white/85">Dictas, ves el dibujo y confirmas. Funciona para odontología, psicología, optometría y medicina. La agenda también se maneja por voz.</p>
+            <Link href="/registro" className="inline-flex min-h-12 items-center rounded-2xl bg-secondary px-7 font-bold text-primary-dark">Pruébalo gratis</Link>
+          </div>
+          <div className="[&_svg]:w-full [&_svg]:h-auto [&_svg]:max-h-[520px]" dangerouslySetInnerHTML={{ __html: DEMO_MOUTH }} />
+        </div>
+      </section>
+
+      {/* Calculadora de ahorro */}
+      <section id="ahorro" className="px-6 md:px-16 py-20 bg-white">
+        <div className="max-w-5xl mx-auto space-y-10">
+          <h2 className="text-4xl font-light text-gray-900">¿Cuánto tiempo ganarías?</h2>
+          <SavingsCalculator />
+        </div>
+      </section>
+
       {/* Contact Section */}
       <section id="contacto" className="px-8 md:px-16 py-32 bg-primary text-white overflow-hidden relative">
         <div className="absolute top-0 right-0 w-96 h-96 bg-secondary/10 rounded-full blur-[100px] -mr-48 -mt-48" />
@@ -143,14 +170,14 @@ export default function Home() {
                 Impulsa tu centro <span className="italic text-secondary">hoy mismo</span>.
               </h2>
               <p className="text-white/60 text-lg max-w-md">
-                Agenda una breve llamada de 15 minutos para enseñarte cómo HealthSaaS puede ahorrarte hasta 5 horas semanales de gestión administrativa.
+                Agenda una breve llamada de 15 minutos para enseñarte cómo HealthSaaS puede ahorrarte horas de gestión administrativa cada semana.
               </p>
               <div className="space-y-4 pt-4">
-                <a href="mailto:hola@healthsaas.com" className="flex items-center gap-4 text-white/80 hover:text-white transition-colors w-fit">
+                <a href="mailto:yeisongamba97@gmail.com" className="flex items-center gap-4 text-white/80 hover:text-white transition-colors w-fit">
                   <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center">
                     <Mail size={20} />
                   </div>
-                  <span className="select-text">hola@healthsaas.com</span>
+                  <span className="select-text">yeisongamba97@gmail.com</span>
                 </a>
                 <a href="tel:+573175244453" className="flex items-center gap-4 text-white/80 hover:text-white transition-colors w-fit">
                   <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center">
@@ -173,6 +200,7 @@ export default function Home() {
           <Logo theme="dark" variant="isotipo" brandSubtitle="Management" />
           <div className="flex gap-8 text-xs font-bold uppercase tracking-[0.2em]">
             <Link href="/about" className="hover:text-secondary whitespace-nowrap">Nosotros</Link>
+            <Link href="/ayuda" className="hover:text-secondary whitespace-nowrap">Ayuda</Link>
             <Link href="/privacy" className="hover:text-secondary whitespace-nowrap">Privacidad</Link>
           </div>
           <p className="text-[10px] tracking-widest uppercase">© 2026 HealthSaaS Group. Bogotá, Colombia.</p>

@@ -79,6 +79,7 @@ export default function DashboardLayout({
             { href: "/dashboard/admin/agenda", icon: Calendar, label: "Agenda por voz" },
             { href: "/dashboard/admin/users", icon: Users, label: "Gestionar Usuarios" },
             { href: "/dashboard/admin/stats", icon: BarChart3, label: "Estadísticas" },
+            { href: "/dashboard/legal", icon: FileText, label: "Datos legales" },
             { href: "/dashboard/profile", icon: Settings, label: "Mi Perfil" },
         ],
         PSYCHOLOGIST: [
@@ -86,11 +87,13 @@ export default function DashboardLayout({
             { href: "/dashboard/psychologist/patients", icon: Users, label: "Mis Pacientes" },
             { href: "/dashboard/psychologist/waitlist", icon: Clock, label: "Lista de Espera" },
             { href: "/dashboard/psychologist/availability", icon: Calendar, label: "Disponibilidad" },
+            { href: "/dashboard/legal", icon: FileText, label: "Datos legales" },
             { href: "/dashboard/profile", icon: Settings, label: "Mi Perfil" },
         ],
         PATIENT: [
             { href: "/dashboard/patient", icon: LayoutDashboard, label: "Mis Reservas" },
             { href: "/dashboard/patient/book", icon: PlusCircle, label: "Agendar Cita" },
+            { href: "/dashboard/patient/health", icon: FileText, label: "Mi Salud" },
             { href: "/dashboard/profile", icon: Settings, label: "Mi Perfil" },
         ],
     };

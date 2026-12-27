@@ -14,9 +14,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import axios from "axios";
-import { canCancelAppointment } from "@/lib/appointment-utils";
-import { format } from "date-fns";
+import AppointmentActions from "@/components/patient-file/AppointmentActions";
+import { formatInTimeZone } from "date-fns-tz";
+import { CLINIC_TIMEZONE } from "@/lib/timezone";
 import { es } from "date-fns/locale";
+
+const format = (d: Date, pattern: string, options?: { locale: typeof es }) => formatInTimeZone(d, CLINIC_TIMEZONE, pattern, options);
+const STATUS: Record<string, string> = { SCHEDULED: "Programada", COMPLETED: "Completada", CANCELLED: "Cancelada", NOSHOW: "No asististe" };
 
 export default function PatientDashboard() {
     const { data: session } = useSession();
@@ -46,7 +50,10 @@ export default function PatientDashboard() {
         );
     }
 
-    const appointments = data?.appointments || [];
+    // Primero lo que viene, de la más cercana a la más lejana; después el historial
+    const upcoming = (a: any) => a.status === "SCHEDULED" && new Date(a.startTime) > new Date();
+    const list: any[] = data?.appointments || [];
+    const appointments = [...list.filter(upcoming).reverse(), ...list.filter((a) => !upcoming(a))];
     const balance = data?.therapyBalance || 0;
 
     return (
@@ -54,7 +61,7 @@ export default function PatientDashboard() {
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <h2 className="text-2xl md:text-3xl font-light text-gray-800">Hola, {session?.user?.name || "Paciente"}</h2>
-                    <p className="text-sm md:text-base text-gray-500 mt-1">Aquí puedes ver el estado de tu proceso terapéutico.</p>
+                    <p className="text-sm md:text-base text-gray-500 mt-1">Aquí puedes ver tus citas y tu saldo.</p>
                 </div>
                 <Link
                     href="/dashboard/patient/book"
@@ -68,7 +75,7 @@ export default function PatientDashboard() {
                 {/* Main Appointment List */}
                 <div className="lg:col-span-2 space-y-4 md:space-y-6">
                     <h3 className="text-lg md:text-xl font-light text-gray-700 flex items-center gap-2">
-                        <CalendarIcon className="text-primary w-5 h-5 md:w-6 md:h-6" /> Mis Citas Programadas
+                        <CalendarIcon className="text-primary w-5 h-5 md:w-6 md:h-6" /> Mis Citas
                     </h3>
 
                     <div className="space-y-4">
@@ -79,7 +86,6 @@ export default function PatientDashboard() {
                         ) : (
                             appointments.map((apt: any) => {
                                 const startTime = new Date(apt.startTime);
-                                const cancellable = canCancelAppointment(startTime);
 
                                 return (
                                     <div key={apt.id} className="bg-white p-5 md:p-6 rounded-2xl md:rounded-[2rem] border border-gray-100 shadow-sm hover:shadow-md transition-all">
@@ -94,7 +100,7 @@ export default function PatientDashboard() {
                                                     <h4 className="font-semibold text-gray-800 text-sm md:text-base truncate">{apt.psychologist.user.name}</h4>
                                                     <div className="flex flex-wrap items-center gap-2 md:gap-3 mt-1 text-[10px] md:text-sm text-gray-500">
                                                         <span className="flex items-center gap-1">
-                                                            <Clock className="w-3 h-3 md:w-3.5 md:h-3.5" /> {format(startTime, 'HH:mm')}
+                                                            <Clock className="w-3 h-3 md:w-3.5 md:h-3.5" /> {format(startTime, 'h:mm a')}
                                                         </span>
                                                         <span className="flex items-center gap-1">
                                                             {apt.type === 'VIRTUAL' ? <Video className="w-3 h-3 md:w-3.5 md:h-3.5" /> : <MapPin className="w-3 h-3 md:w-3.5 md:h-3.5" />}
@@ -115,11 +121,12 @@ export default function PatientDashboard() {
                                                         Enlace Meet
                                                     </a>
                                                 )}
-                                                <span className="px-4 py-2 bg-gray-50 text-gray-400 rounded-xl text-xs font-bold uppercase tracking-widest flex items-center">
-                                                    {apt.status}
+                                                <span className="px-4 py-2 bg-gray-50 text-gray-700 rounded-xl text-sm font-semibold flex items-center">
+                                                    {STATUS[apt.status] || apt.status}
                                                 </span>
                                             </div>
                                         </div>
+                                        {upcoming(apt) && <AppointmentActions appt={apt} onDone={fetchDashboardData} />}
                                     </div>
                                 );
                             })
@@ -150,7 +157,7 @@ export default function PatientDashboard() {
                         </h4>
                         <ul className="space-y-3 text-xs md:text-sm text-gray-600">
                             <li className="flex gap-2">
-                                <span className="text-primary">•</span> Cancelaciones permitidas hasta 12h antes.
+                                <span className="text-primary">•</span> Puedes cancelar o mover tu cita hasta 12 horas antes.
                             </li>
                             <li className="flex gap-2">
                                 <span className="text-primary">•</span> Las sesiones se descuentan al momento de agendar la cita.
