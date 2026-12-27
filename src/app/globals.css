@@ -70,3 +70,11 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Dibujos de la historia por voz (src/components/voice/VoiceChart.tsx) */
+.voice-chart .t { cursor: pointer; }
+.voice-chart .t:focus-visible { outline: none; }
+.voice-chart .t:focus-visible .edge { stroke: #34b8a0; stroke-width: 4; }
+.voice-chart .pend { animation: voice-pending 1.1s ease-in-out infinite alternate; }
+@keyframes voice-pending { from { opacity: .55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .voice-chart * { animation: none !important; transition: none !important; } }

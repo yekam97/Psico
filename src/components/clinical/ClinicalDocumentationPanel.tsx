@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { StickyNote, Send, History, Trash2, Loader2, Lock } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
@@ -9,6 +9,13 @@ import { es } from "date-fns/locale";
 import { isDentalSpecialty, isOptometrySpecialty, hasModule, PLAN_MODULES } from "@/lib/specialty";
 import Odontogram, { ToothRecordEntry } from "@/components/dental/Odontogram";
 import OptometryRecordPanel, { OptometryRecordEntry } from "@/components/optometry/OptometryRecordPanel";
+import VoiceChart from "@/components/voice/VoiceChart";
+import { decodeNote, describe, signed, type Finding } from "@/lib/voice/parser";
+
+const num = (v: string | null) => {
+    const n = parseFloat((v ?? "").replace(",", ".").replace("−", "-"));
+    return Number.isFinite(n) ? n : undefined;
+};
 
 interface AssignedProfessional {
     id: string;
@@ -48,8 +55,9 @@ export default function ClinicalDocumentationPanel({ patientId, specialty, modul
             ? `/api/professional/optometry-records/${patientId}`
             : `/api/psychologist/notes/${patientId}`;
 
-    const fetchData = async () => {
-        setLoading(true);
+    // `quiet` recarga sin desmontar la pantalla, para no perder lo dictado.
+    const fetchData = async (quiet = false) => {
+        if (!quiet) setLoading(true);
         try {
             const res = await axios.get(endpoint);
             if (showOdontogram) setToothRecords(res.data);
@@ -70,14 +78,40 @@ export default function ClinicalDocumentationPanel({ patientId, specialty, modul
     const attributionPayload = needsAttribution ? { psychologistId: attributedTo } : {};
 
     const handleAddToothRecord = async (toothNumber: number, procedure: string) => {
-        try {
-            await axios.post(endpoint, { toothNumber, procedure, ...attributionPayload });
-            toast.success("Procedimiento registrado");
-            fetchData();
-        } catch (error: any) {
-            toast.error(error.response?.data?.error || "Error al guardar el procedimiento");
-        }
+        await axios.post(endpoint, { toothNumber, procedure, ...attributionPayload });
     };
+
+    // Un examen dictado se guarda como un solo registro con ambos ojos.
+    const handleSaveEyes = async (findings: Finding[]) => {
+        const data: Record<string, string> = {};
+        for (const f of findings) {
+            if (f.sph !== undefined) data[`${f.eye}Sphere`] = signed(f.sph);
+            if (f.cyl !== undefined) data[`${f.eye}Cylinder`] = signed(f.cyl);
+            if (f.ax !== undefined) data[`${f.eye}Axis`] = String(f.ax);
+            if (f.av) data[`${f.eye}VisualAcuity`] = f.av;
+        }
+        await axios.post(endpoint, { ...data, ...attributionPayload });
+        fetchData(true);
+        return [];
+    };
+
+    // Lo dictado en una sesión queda como una sola nota, una línea por hallazgo.
+    const handleSaveNote = async (findings: Finding[]) => {
+        await axios.post(endpoint, { content: findings.map(describe).join("\n"), ...attributionPayload });
+        fetchData(true);
+        return [];
+    };
+
+    const noteArea = specialty === "PSYCHOLOGY" ? "psico" : "med";
+    const savedNotes = useMemo(() => {
+        const perNote = [...notes].reverse().map((n) => decodeNote(n.content, noteArea)).filter((f) => f.length);
+        // En psicología el dibujo compara la última sesión con la anterior.
+        return noteArea === "med" ? perNote.flat() : perNote.slice(-2).flatMap((f, i, a) => f.map((x) => ({ ...x, old: a.length > 1 && i === 0 })));
+    }, [notes, noteArea]);
+    const savedEyes = useMemo(() => [...optometryRecords].reverse().flatMap((r): Finding[] => [
+        { k: "eye", eye: "od", sph: num(r.odSphere), cyl: num(r.odCylinder), ax: num(r.odAxis), av: r.odVisualAcuity || undefined },
+        { k: "eye", eye: "os", sph: num(r.osSphere), cyl: num(r.osCylinder), ax: num(r.osAxis), av: r.osVisualAcuity || undefined },
+    ]), [optometryRecords]);
 
     const handleAddOptometryRecord = async (data: Record<string, string>) => {
         try {
@@ -154,7 +188,7 @@ export default function ClinicalDocumentationPanel({ patientId, specialty, modul
         return (
             <div className="space-y-6">
                 {attributionPicker}
-                <Odontogram records={toothRecords} onAddRecord={handleAddToothRecord} />
+                <Odontogram records={toothRecords} onAddRecord={handleAddToothRecord} onSaved={() => fetchData(true)} />
             </div>
         );
     }
@@ -163,6 +197,7 @@ export default function ClinicalDocumentationPanel({ patientId, specialty, modul
         return (
             <div className="space-y-6">
                 {attributionPicker}
+                <VoiceChart area="opto" saved={savedEyes} onSave={handleSaveEyes} />
                 <OptometryRecordPanel records={optometryRecords} onAddRecord={handleAddOptometryRecord} />
             </div>
         );
@@ -184,6 +219,7 @@ export default function ClinicalDocumentationPanel({ patientId, specialty, modul
                 </div>
             )}
             {attributionPicker}
+            {!isDental && !isOptometry && <VoiceChart area={noteArea} saved={savedNotes} onSave={handleSaveNote} />}
             <div className="flex items-center gap-3">
                 <div className="p-3 bg-primary/10 rounded-2xl text-primary">
                     <StickyNote size={24} />
@@ -235,7 +271,7 @@ export default function ClinicalDocumentationPanel({ patientId, specialty, modul
                                 </span>
                             </div>
                             <p className="text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap">{note.content}</p>
-                            <div className="absolute top-8 right-8 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="absolute bottom-4 right-6 ">
                                 <button
                                     onClick={() => handleDeleteNote(note.id)}
                                     className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-all"
