@@ -21,7 +21,7 @@ export default function Logo({
 }: LogoProps) {
     const isDark = theme === "dark";
     const primaryColor = isDark ? "text-white" : "text-primary";
-    const secondaryColor = isDark ? "text-secondary-light" : "text-secondary";
+    const secondaryColor = isDark ? "text-secondary-light" : "text-secondary-dark";
 
     // Own uploaded logo (Admin > Perfil): arbitrary aspect ratio, so it gets
     // a neutral circular badge. No custom logo set: fall back to the
@@ -40,7 +40,7 @@ export default function Logo({
         return (
             <Link href="/" className={`inline-flex flex-col items-center justify-center gap-1 ${className}`}>
                 <Mark />
-                <div className={`text-[7px] font-bold tracking-widest uppercase truncate max-w-[70px] text-center ${primaryColor}`}>{brandName}</div>
+                <div className={`text-xs font-bold tracking-widest uppercase truncate max-w-[70px] text-center ${primaryColor}`}>{brandName}</div>
             </Link>
         );
     }
@@ -52,7 +52,7 @@ export default function Logo({
                 <span className={`text-xl font-extrabold tracking-tight ${primaryColor} leading-none`}>
                     {brandName}
                 </span>
-                <span className={`text-[10px] font-semibold tracking-wide ${secondaryColor} whitespace-nowrap mt-0.5`}>
+                <span className={`text-xs font-semibold tracking-wide ${secondaryColor} whitespace-nowrap mt-0.5`}>
                     {brandSubtitle}
                 </span>
             </div>

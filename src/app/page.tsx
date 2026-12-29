@@ -37,7 +37,7 @@ export default function Home() {
       <main className="px-8 md:px-16 pt-12 md:pt-24 pb-20">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center gap-16">
           <div className="flex-1 space-y-8 animate-in fade-in slide-in-from-left-4 duration-700">
-            <div className="inline-flex items-center gap-2 bg-secondary/10 text-secondary px-4 py-2 rounded-full text-xs font-bold uppercase tracking-widest">
+            <div className="inline-flex items-center gap-2 bg-secondary/10 text-secondary-dark px-4 py-2 rounded-full text-xs font-bold uppercase tracking-widest">
               Software para Centros de Salud
             </div>
             <h1 className="text-5xl md:text-7xl font-light leading-tight text-gray-900">
@@ -73,17 +73,17 @@ export default function Home() {
                   <Calendar size={18} />
                 </div>
                 <div>
-                  <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">Citas hoy</p>
+                  <p className="text-xs text-gray-600 uppercase font-bold tracking-wider">Citas hoy</p>
                   <p className="text-lg font-bold text-gray-800 leading-none">24</p>
                 </div>
               </div>
 
               <div className="absolute bottom-12 right-8 bg-white/90 backdrop-blur-sm rounded-2xl shadow-lg px-5 py-4 flex items-center gap-3 border border-white">
-                <div className="w-10 h-10 rounded-xl bg-secondary/10 flex items-center justify-center text-secondary shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-secondary/10 flex items-center justify-center text-secondary-dark shrink-0">
                   <CheckCircle2 size={18} />
                 </div>
                 <div>
-                  <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">Sesión completada</p>
+                  <p className="text-xs text-gray-600 uppercase font-bold tracking-wider">Sesión completada</p>
                   <p className="text-sm font-bold text-gray-800 leading-none">Hace 2 min</p>
                 </div>
               </div>
@@ -95,7 +95,7 @@ export default function Home() {
       {/* Social Proof (Current Clients) */}
       <section className="bg-white py-20 border-y border-gray-50">
         <div className="max-w-7xl mx-auto px-8">
-          <p className="text-center text-xs font-bold text-gray-400 uppercase tracking-[0.3em] mb-12">Centros que potencian su gestión con nosotros</p>
+          <p className="text-center text-xs font-bold text-gray-600 uppercase tracking-[0.3em] mb-12">Centros que potencian su gestión con nosotros</p>
           <div className="flex flex-wrap justify-center gap-12 md:gap-24 opacity-40 grayscale hover:grayscale-0 transition-all duration-500">
             <div className="text-2xl font-serif font-bold italic">Minerva</div>
             <div className="text-2xl font-serif font-bold">PsicoRed</div>
@@ -108,7 +108,7 @@ export default function Home() {
         <div className="max-w-7xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-20 space-y-4">
             <h2 className="text-4xl font-light text-gray-900">Todo lo que tu centro necesita</h2>
-            <p className="text-gray-500">Herramientas diseñadas por profesionales de la salud para profesionales de la salud.</p>
+            <p className="text-gray-600">Herramientas diseñadas por profesionales de la salud para profesionales de la salud.</p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {[
@@ -133,7 +133,7 @@ export default function Home() {
                   {item.icon}
                 </div>
                 <h3 className="text-2xl font-light mb-4 group-hover:text-primary transition-colors">{item.title}</h3>
-                <p className="text-gray-500 leading-relaxed text-sm">{item.desc}</p>
+                <p className="text-gray-600 leading-relaxed text-sm">{item.desc}</p>
               </div>
             ))}
           </div>
@@ -169,7 +169,7 @@ export default function Home() {
               <h2 className="text-4xl md:text-6xl font-light leading-tight">
                 Impulsa tu centro <span className="italic text-secondary">hoy mismo</span>.
               </h2>
-              <p className="text-white/60 text-lg max-w-md">
+              <p className="text-white/80 text-lg max-w-md">
                 Agenda una breve llamada de 15 minutos para enseñarte cómo HealthSaaS puede ahorrarte horas de gestión administrativa cada semana.
               </p>
               <div className="space-y-4 pt-4">
@@ -203,7 +203,7 @@ export default function Home() {
             <Link href="/ayuda" className="hover:text-secondary whitespace-nowrap">Ayuda</Link>
             <Link href="/privacy" className="hover:text-secondary whitespace-nowrap">Privacidad</Link>
           </div>
-          <p className="text-[10px] tracking-widest uppercase">© 2026 HealthSaaS Group. Bogotá, Colombia.</p>
+          <p className="text-xs tracking-widest uppercase">© 2026 HealthSaaS Group. Bogotá, Colombia.</p>
         </div>
       </footer>
     </div>

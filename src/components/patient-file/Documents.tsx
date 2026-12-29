@@ -26,21 +26,23 @@ export function DocumentList({ docs, onVoid }: { docs: Doc[]; onVoid?: (id: stri
     ));
 }
 
-export default function Documents({ patientId, admin, professionals }: { patientId: string; admin: boolean; professionals: { id: string; name: string }[] }) {
+export default function Documents({ patientId, admin, professionals, allergies }: { allergies: string | null; patientId: string; admin: boolean; professionals: { id: string; name: string }[] }) {
     const url = `/api/clinical/${patientId}/documents`;
     const { data, failed, reload } = useApi<Doc[]>(url);
     const [kind, setKind] = useState<DocumentKind | null>(null);
     const [f, setF] = useState({ diagnosis: "", code: "", text: "", reason: "", professionalId: "" });
     const [meds, setMeds] = useState<Medicine[]>([EMPTY]);
     const [busy, setBusy] = useState(false);
+    const [checked, setChecked] = useState(false);
+    const [reuse, setReuse] = useState<{ last: Medicine[]; frequent: Medicine[] } | null>(null);
     if (!data) return <Loading failed={failed} retry={reload} />;
     const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
     const submit = async (e: React.FormEvent) => {
         e.preventDefault(); setBusy(true);
         try {
-            await axios.post(url, { kind, ...f, professionalId: f.professionalId || professionals[0]?.id, medicines: kind === "PRESCRIPTION" ? meds : undefined });
-            setKind(null); setMeds([EMPTY]); setF({ diagnosis: "", code: "", text: "", reason: "", professionalId: "" });
+            await axios.post(url, { kind, ...f, professionalId: f.professionalId || professionals[0]?.id, medicines: kind === "PRESCRIPTION" ? meds : undefined, allergiesChecked: checked });
+            setKind(null); setChecked(false); setMeds([EMPTY]); setF({ diagnosis: "", code: "", text: "", reason: "", professionalId: "" });
             toast.success("Documento creado"); reload();
         } catch (err) { toast.error(errorText(err)); }
         setBusy(false);
@@ -52,7 +54,7 @@ export default function Documents({ patientId, admin, professionals }: { patient
                 <h3 className={H3}>{kind ? DOCUMENT_LABELS[kind] : "Nuevo documento"}</h3>
                 {!kind ? (
                     <>
-                        <div className="flex flex-wrap gap-2">{kinds.map((k) => <button key={k} type="button" onClick={() => setKind(k)} className={SECONDARY}>{DOCUMENT_LABELS[k]}</button>)}</div>
+                        <div className="flex flex-wrap gap-2">{kinds.map((k) => <button key={k} type="button" onClick={() => { setKind(k); if (k === "PRESCRIPTION") axios.get(`${url}?reuse=1`).then((r) => setReuse(r.data)).catch(() => { }); }} className={SECONDARY}>{DOCUMENT_LABELS[k]}</button>)}</div>
                         {admin ? <p className="text-sm">Las fórmulas y certificados los emite el profesional desde su cuenta.</p>
                             : <p className="text-sm">Salen con tu registro y firma. <Link href="/dashboard/legal" className="font-semibold text-primary dark:text-primary-light underline">Revisar mis datos legales</Link></p>}
                     </>
@@ -67,6 +69,13 @@ export default function Documents({ patientId, admin, professionals }: { patient
                                 <label className={LABEL}>CIE-10<input required={kind === "RDA"} maxLength={6} placeholder="K021" value={f.code} onChange={set("code")} className={FIELD} /></label>
                             </div>
                         )}
+                        {kind === "PRESCRIPTION" && allergies && <p role="alert" className="rounded-xl bg-red-800 px-4 py-3 font-semibold text-white">Alergias del paciente: {allergies}</p>}
+                        {kind === "PRESCRIPTION" && reuse && reuse.last.length + reuse.frequent.length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                                {reuse.last.length > 0 && <button type="button" onClick={() => setMeds(reuse.last)} className={SECONDARY}>Repetir la última fórmula</button>}
+                                {reuse.frequent.map((m) => <button key={m.name} type="button" onClick={() => setMeds((l) => [...l.filter((x) => Object.values(x).some(Boolean)), m])} className={SECONDARY}>+ {m.name}</button>)}
+                            </div>
+                        )}
                         {kind === "PRESCRIPTION" && meds.map((m, n) => (
                             <fieldset key={n} className="rounded-2xl border border-gray-200 dark:border-gray-700 p-4">
                                 <legend className="px-1 font-semibold">Medicamento {n + 1}</legend>
@@ -78,6 +87,7 @@ export default function Documents({ patientId, admin, professionals }: { patient
                         ))}
                         {kind === "PRESCRIPTION" && <button type="button" onClick={() => setMeds((l) => [...l, EMPTY])} className={SECONDARY}>Agregar medicamento</button>}
                         <label className={LABEL}>{kind === "CERTIFICATE" ? "Texto del certificado" : kind === "PRESCRIPTION" ? "Indicaciones (opcional)" : "Conducta y recomendaciones (opcional)"}<textarea required={kind === "CERTIFICATE"} rows={kind === "CERTIFICATE" ? 8 : 3} maxLength={4000} value={f.text} onChange={set("text")} className={FIELD} /></label>
+                        {kind === "PRESCRIPTION" && allergies && <label className="flex gap-3 text-sm font-semibold"><input type="checkbox" required checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-0.5 w-5 h-5 shrink-0" /><span>Revisé que ningún medicamento cause estas alergias: {allergies}</span></label>}
                         <div className="flex flex-wrap gap-2"><button type="submit" disabled={busy} className={PRIMARY}>{kind === "RDA" ? "Crear borrador" : "Emitir con mi firma"}</button><button type="button" onClick={() => setKind(null)} className={SECONDARY}>Descartar</button></div>
                     </>
                 )}

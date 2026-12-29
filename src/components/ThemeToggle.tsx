@@ -4,7 +4,7 @@ import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { Sun, Moon, Monitor } from "lucide-react";
 
-export function ThemeToggle({ className = "" }: { className?: string }) {
+export function ThemeToggle({ className = "", compact = false }: { className?: string; compact?: boolean }) {
     const { theme, setTheme, resolvedTheme } = useTheme();
     const [mounted, setMounted] = useState(false);
 
@@ -12,12 +12,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
         setMounted(true);
     }, []);
 
-    useEffect(() => {
-        console.log("[ThemeToggle] theme changed:", theme);
-        console.log("[ThemeToggle] resolvedTheme:", resolvedTheme);
-        console.log("[ThemeToggle] html classList:", document.documentElement.classList.toString());
-    }, [theme, resolvedTheme]);
-
+    if (!mounted && compact) return <div className="w-11 h-11" />;
     if (!mounted) {
         return (
             <div className={`flex items-center gap-1 p-1 rounded-full bg-gray-100 dark:bg-gray-800 ${className}`}>
@@ -34,7 +29,10 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
         { value: "system", icon: Monitor, label: "Sistema" },
     ];
 
-    console.log("[ThemeToggle] Current theme:", theme);
+    if (compact) {
+        const dark = resolvedTheme === "dark", Icon = dark ? Sun : Moon;
+        return <button type="button" aria-label={dark ? "Cambiar a tema claro" : "Cambiar a tema oscuro"} onClick={() => setTheme(dark ? "light" : "dark")} className="w-11 h-11 rounded-xl flex items-center justify-center text-gray-700"><Icon size={20} /></button>;
+    }
 
     return (
         <div className={`flex items-center gap-1 p-1 rounded-full bg-gray-100 dark:bg-gray-700 ${className}`}>
@@ -42,15 +40,12 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
                 <button
                     key={value}
                     onClick={() => {
-                        console.log("[ThemeToggle] Clicked:", value);
-                        console.log("[ThemeToggle] Before setTheme, current:", theme);
                         setTheme(value);
-                        console.log("[ThemeToggle] After setTheme called");
                     }}
                     className={`p-2 rounded-full transition-all ${
                         theme === value
                             ? "bg-white dark:bg-gray-600 text-primary shadow-sm"
-                            : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+                            : "text-gray-600 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
                     }`}
                     title={label}
                     aria-label={label}

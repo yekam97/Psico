@@ -4,10 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { formatInTimeZone } from "date-fns-tz";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { pesos } from "@/lib/documents";
 import { CLINIC_TIMEZONE } from "@/lib/timezone";
 
 interface MonthStats {
-    month: string; total: number; attended: number; virtual: number; newPatients: number; occupancy: number | null;
+    month: string; total: number; attended: number; virtual: number; newPatients: number; occupancy: number | null; income: number; payments: number;
     status: { completed: number; upcoming: number; unclosed: number; cancelled: number; noshow: number };
     weekdays: number[];
     professionals: { name: string; total: number; noshow: number }[];
@@ -58,6 +59,7 @@ export default function AdminStatsPage() {
         { label: "Citas del mes", value: stats.attended, note: stats.attended ? `${stats.virtual} ${stats.virtual === 1 ? "virtual" : "virtuales"}, sin contar canceladas` : "Sin contar canceladas" },
         { label: "Ocupación", value: stats.occupancy === null ? "Sin dato" : `${stats.occupancy}%`, note: stats.occupancy === null ? "Ningún profesional ha configurado su horario" : "Horas agendadas frente al horario actual de los profesionales" },
         { label: "Inasistencias", value: stats.status.noshow, note: "Citas marcadas como «no asistió»" },
+        { label: "Ingresos", value: pesos(stats.income), note: stats.payments === 1 ? "1 pago registrado, sin anulados" : `${stats.payments} pagos registrados, sin anulados` },
         { label: "Pacientes nuevos", value: stats.newPatients, note: "Creados en este mes" },
     ];
 

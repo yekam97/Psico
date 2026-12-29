@@ -5,18 +5,23 @@ import { Loader2, Mic, Square, X } from "lucide-react";
 import { type Area, type Command, type Finding, type Surface, CONDITIONS, parse, surfaceName, title } from "@/lib/voice/parser";
 import { body, eyes, mouth, radar, toothSummary, xray } from "@/lib/voice/scenes";
 import { useDictation } from "./useDictation";
+import { useDraft } from "./useDraft";
+
+const NONE: Finding[] = [];
 
 const EXAMPLES: Record<Area, string[]> = {
     dental: ["Caries oclusal y mesial en el 16", "Endodoncia en el 36", "Radiografía del 36"],
     psico: ["Ansiedad 4, sueño 7", "Nota: retomó los paseos", "Tarea: registro de pensamientos"],
     opto: ["Ojo derecho esfera menos uno veinticinco eje noventa", "Ojo izquierdo agudeza veinte treinta"],
-    med: ["Dolor en la rodilla derecha 7", "Tensión 130 85, pulso 78", "Alergia a la penicilina"],
+    med: ["Dolor en la rodilla derecha 7", "Tensión 130 85, saturación 94, peso 72", "Alergia a la penicilina"],
 };
 
 const SURFACES: Surface[] = ["O", "M", "D", "V", "L"];
 
 interface VoiceChartProps {
     area: Area;
+    /** Paciente: lo dictado sin guardar se recupera si se sale de la página. */
+    draftKey: string;
     /** Lo ya guardado, del más antiguo al más reciente. */
     saved: Finding[];
     /** Guarda y devuelve los hallazgos que NO se pudieron guardar. */
@@ -25,8 +30,8 @@ interface VoiceChartProps {
     renderTooth?: (tooth: number) => React.ReactNode;
 }
 
-export default function VoiceChart({ area, saved, onSave, renderTooth }: VoiceChartProps) {
-    const [pending, setPending] = useState<Finding[]>([]);
+export default function VoiceChart({ area, draftKey, saved, onSave, renderTooth }: VoiceChartProps) {
+    const [pending, setPending, restored] = useDraft<Finding[]>(`dictado:${area}:${draftKey}`, NONE, (v) => !v.length);
     const [text, setText] = useState("");
     const [message, setMessage] = useState<{ text: string; bad?: boolean }>({ text: "" });
     const [open, setOpen] = useState(true);
@@ -153,13 +158,14 @@ export default function VoiceChart({ area, saved, onSave, renderTooth }: VoiceCh
                     <button type="submit" className="flex-1 sm:flex-none min-h-12 px-5 rounded-xl font-semibold bg-primary text-white">Agregar</button>
                 </form>
 
-                <p role="status" aria-live="polite" className={`text-sm min-h-5 ${message.bad ? "text-red-700 dark:text-red-400" : "text-gray-600 dark:text-gray-300"}`}>
+                <p role="status" aria-live="polite" className={`text-sm min-h-5 ${message.bad ? "text-red-700 dark:text-red-700" : "text-gray-600 dark:text-gray-300"}`}>
                     {message.text || `Prueba: «${EXAMPLES[area].slice(0, 2).join("», «")}».`}
                 </p>
 
                 {pending.length > 0 && (
                     <div className="rounded-2xl border border-secondary bg-secondary/10 p-4">
                         <h4 className="font-semibold text-gray-900 dark:text-gray-100">Por confirmar</h4>
+                        {restored && <p className="text-sm text-gray-800 dark:text-gray-200">Recuperamos lo que habías dictado y no guardaste.</p>}
                         <ul>
                             {pending.map((f, i) => (
                                 <li key={i} className="flex items-center gap-3 py-1 text-gray-800 dark:text-gray-200">

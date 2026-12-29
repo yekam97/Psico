@@ -1,111 +1,43 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth-options";
 import prisma from "@/lib/prisma";
+import { fail, patientAccess, signingProfessional } from "@/lib/patient-access";
 import { decryptText, encryptText } from "@/lib/clinical-crypto";
+import { knownAllergies, plainText } from "@/lib/people";
 
-// Both the assigned professional AND the center's admin can read/write
-// clinical notes. Admin access exists specifically for plans without
-// PORTAL_ACCESS: the professional record still exists but can never log in
-// (see User.portalAccess), so the admin has to be able to document the
-// visit on their behalf — otherwise a Básico-plan center could never record
-// anything for that professional's appointments at all.
+type Params = { params: Promise<{ patientId: string }> };
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ patientId: string }> }) {
-    const session = await getServerSession(authOptions);
-    const { patientId } = await params;
-    const role = (session?.user as any)?.role;
-
-    if (!session || (role !== "PSYCHOLOGIST" && role !== "ADMIN")) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const companyId = (session.user as any).companyId;
-
-    try {
-        if (role === "PSYCHOLOGIST") {
-            const psychologistId = (session.user as any).profileId;
-            const assignment = await (prisma as any).patientPsychologist.findFirst({
-                where: { patientId, psychologistId }
-            });
-            if (!assignment) {
-                return NextResponse.json({ error: "Patient not assigned to you" }, { status: 403 });
-            }
-        } else {
-            // ADMIN: any patient belonging to their own company.
-            const patient = await prisma.profile.findFirst({
-                where: { id: patientId, user: { companyId } }
-            });
-            if (!patient) {
-                return NextResponse.json({ error: "Patient not found" }, { status: 404 });
-            }
-        }
-
-        const notes = await (prisma as any).clinicalNote.findMany({
-            where: { patientId, companyId },
-            include: {
-                psychologist: {
-                    include: { user: { select: { name: true } } }
-                }
-            },
-            orderBy: { createdAt: "desc" }
-        });
-
-        return NextResponse.json(notes.map((n: any) => ({ ...n, content: decryptText(n.content) })));
-    } catch (error) {
-        return NextResponse.json({ error: "Error fetching notes" }, { status: 500 });
-    }
+// Notas clínicas: las lee y escribe el profesional asignado, y el administrador
+// en nombre de uno (centros cuyo plan no da acceso a los profesionales).
+export async function GET(_req: NextRequest, { params }: Params) {
+    const access = await patientAccess((await params).patientId);
+    if (!access?.staff) return fail("No tienes acceso a este paciente", 403);
+    const notes = await prisma.clinicalNote.findMany({
+        where: { patientId: access.patientId, companyId: access.companyId },
+        include: { psychologist: { select: { user: { select: { name: true } } } } },
+        orderBy: { createdAt: "desc" }
+    });
+    return NextResponse.json(notes.map((n) => ({ ...n, content: decryptText(n.content), mine: access.role === "ADMIN" || n.psychologistId === access.professionalId })));
 }
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ patientId: string }> }) {
-    const session = await getServerSession(authOptions);
-    const { patientId } = await params;
-    const { content, psychologistId: attributedToId } = await req.json();
-    const role = (session?.user as any)?.role;
+export async function POST(req: NextRequest, { params }: Params) {
+    const access = await patientAccess((await params).patientId);
+    if (!access?.staff) return fail("No tienes acceso a este paciente", 403);
+    const b = await req.json().catch(() => null);
+    const content = typeof b?.content === "string" ? b.content.trim() : "";
+    if (!content) return fail("Escribe la nota.");
+    if (content.length > 20000) return fail("La nota es demasiado larga. Divídela en dos.");
+    const psychologistId = await signingProfessional(access, b.psychologistId);
+    if (!psychologistId) return fail("Elige un profesional asignado a este paciente.", 403);
+    const amendsId = typeof b.amendsId === "string" ? b.amendsId : null;
+    if (amendsId && !(await prisma.clinicalNote.findFirst({ where: { id: amendsId, patientId: access.patientId, companyId: access.companyId, voidedAt: null }, select: { id: true } }))) return fail("La nota que quieres aclarar no existe o fue anulada.", 409);
 
-    if (!session || (role !== "PSYCHOLOGIST" && role !== "ADMIN")) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const note = await prisma.clinicalNote.create({ data: { patientId: access.patientId, psychologistId, companyId: access.companyId, content: encryptText(content), amendsId } });
+    // Una alergia dictada pasa a los datos del paciente: de ahí sale el aviso al recetar
+    const told = [...content.matchAll(/^Alergia a (.+)$/gm)].map((m) => m[1].trim());
+    if (told.length) {
+        const profile = await prisma.profile.findUnique({ where: { id: access.patientId }, select: { allergies: true } });
+        const known = knownAllergies(profile?.allergies), fresh = told.filter((x) => !plainText(known).includes(plainText(x)));
+        if (fresh.length) await prisma.profile.update({ where: { id: access.patientId }, data: { allergies: [known, ...new Set(fresh)].filter(Boolean).join(", ").slice(0, 500) } });
     }
-
-    const companyId = (session.user as any).companyId;
-    let psychologistId: string;
-
-    try {
-        if (role === "PSYCHOLOGIST") {
-            psychologistId = (session.user as any).profileId;
-            const assignment = await (prisma as any).patientPsychologist.findFirst({
-                where: { patientId, psychologistId }
-            });
-            if (!assignment) {
-                return NextResponse.json({ error: "Patient not assigned to you" }, { status: 403 });
-            }
-        } else {
-            // ADMIN must say which of the patient's assigned professionals
-            // this note is being written on behalf of.
-            if (!attributedToId) {
-                return NextResponse.json({ error: "Falta indicar el profesional" }, { status: 400 });
-            }
-            const assignment = await (prisma as any).patientPsychologist.findFirst({
-                where: { patientId, psychologistId: attributedToId },
-                include: { psychologist: { include: { user: { select: { companyId: true } } } } }
-            });
-            if (!assignment || assignment.psychologist.user.companyId !== companyId) {
-                return NextResponse.json({ error: "Ese profesional no está asignado a este paciente" }, { status: 403 });
-            }
-            psychologistId = attributedToId;
-        }
-
-        const note = await (prisma as any).clinicalNote.create({
-            data: {
-                patientId,
-                psychologistId,
-                companyId,
-                content: encryptText(content)
-            }
-        });
-
-        return NextResponse.json({ ...note, content });
-    } catch (error) {
-        return NextResponse.json({ error: "Error creating note" }, { status: 500 });
-    }
+    return NextResponse.json({ ...note, content });
 }

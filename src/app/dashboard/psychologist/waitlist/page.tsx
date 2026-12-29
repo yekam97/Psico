@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useEffect } from "react";
 import axios from "axios";
+import { matches } from "@/lib/people";
 import { toast } from "sonner";
 import { WaitlistSkeleton } from "@/components/Skeleton";
 import { EmptyState } from "@/components/EmptyState";
@@ -55,9 +56,7 @@ export default function WaitlistPage() {
         fetchWaitlist();
     }, []);
 
-    const filteredWaitlist = waitlist.filter(item =>
-        item.name.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    const filteredWaitlist = waitlist.filter((item) => matches(searchTerm, item.name));
 
     return (
         <div className="space-y-8 animate-in fade-in duration-500">
@@ -65,16 +64,17 @@ export default function WaitlistPage() {
                 <div className="bg-white p-8 rounded-[2.5rem] shadow-xl border border-secondary/10 relative overflow-hidden group">
                     <div className="absolute top-0 right-0 w-32 h-32 bg-secondary/5 rounded-full -mr-16 -mt-16 group-hover:scale-150 transition-transform duration-700" />
                     <h2 className="text-3xl font-light text-primary relative z-10">Gestión de Espera</h2>
-                    <p className="text-gray-500 mt-2 relative z-10">Pacientes que quieren una cita contigo en un día sin espacios.</p>
+                    <p className="text-gray-600 mt-2 relative z-10">Pacientes que quieren una cita contigo en un día sin espacios.</p>
                 </div>
             </div>
 
             <div className="bg-white p-8 rounded-[2.5rem] border border-gray-100 shadow-sm space-y-6">
                 <div className="relative">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-600 w-5 h-5" />
                     <input
                         type="text"
                         placeholder="Buscar paciente en lista..."
+                        aria-label="Buscar paciente"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="w-full pl-12 pr-4 py-4 bg-gray-50 border border-transparent rounded-2xl text-gray-900 focus:bg-white focus:border-primary/20 outline-none transition-all"

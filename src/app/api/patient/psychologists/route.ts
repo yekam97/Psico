@@ -8,14 +8,14 @@ export async function GET() {
     const session = await getServerSession(authOptions);
 
     if (!session || (session.user as any).role !== "PATIENT") {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
     }
 
     const patientProfileId = (session.user as any).profileId;
     const companyId = (session.user as any).companyId;
 
     if (!patientProfileId) {
-        return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+        return NextResponse.json({ error: "No encontramos tu perfil." }, { status: 404 });
     }
 
     try {
@@ -47,6 +47,6 @@ export async function GET() {
         return NextResponse.json(psychologists);
     } catch (error) {
         console.error("Error fetching patient psychologists:", error);
-        return NextResponse.json({ error: "Error fetching psychologists" }, { status: 500 });
+        return NextResponse.json({ error: "No se pudo cargar la información. Inténtalo de nuevo." }, { status: 500 });
     }
 }

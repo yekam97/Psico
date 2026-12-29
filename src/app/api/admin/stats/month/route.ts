@@ -11,7 +11,7 @@ const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)
 export async function GET(req: NextRequest) {
     const session = await getServerSession(authOptions);
     if (!session || (session.user as any).role !== "ADMIN") {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
     }
     const companyId = (session.user as any).companyId;
     const month = req.nextUrl.searchParams.get("month") || formatInTimeZone(new Date(), CLINIC_TIMEZONE, "yyyy-MM");
@@ -24,13 +24,14 @@ export async function GET(req: NextRequest) {
     const range = { gte: clinicDayBounds(days[0]).start, lte: clinicDayBounds(days[days.length - 1]).end };
 
     try {
-        const [appointments, newPatients, availability] = await Promise.all([
+        const [appointments, newPatients, availability, income] = await Promise.all([
             (prisma as any).appointment.findMany({
                 where: { companyId, startTime: range },
                 select: { startTime: true, endTime: true, status: true, type: true, psychologistId: true, psychologist: { select: { user: { select: { name: true } } } } }
             }),
             prisma.user.count({ where: { companyId, role: "PATIENT", createdAt: range } }),
-            prisma.availability.findMany({ where: { companyId, isActive: true } })
+            prisma.availability.findMany({ where: { companyId, isActive: true } }),
+            prisma.payment.aggregate({ where: { companyId, voidedAt: null, createdAt: range }, _sum: { amount: true }, _count: true })
         ]);
 
         const now = new Date();
@@ -62,6 +63,7 @@ export async function GET(req: NextRequest) {
             month,
             total: appointments.length,
             attended: appointments.length - status.cancelled,
+            income: income._sum.amount ?? 0, payments: income._count,
             status, virtual, weekdays, newPatients,
             // null: ningún profesional ha configurado su horario
             occupancy: open ? Math.min(100, Math.round((booked / open) * 100)) : null,

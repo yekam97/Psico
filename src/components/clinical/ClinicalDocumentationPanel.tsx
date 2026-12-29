@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { StickyNote, Send, History, Trash2, Loader2, Lock } from "lucide-react";
+import { Loader2, Lock } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
-import { format } from "date-fns";
-import { es } from "date-fns/locale";
+import NotesPanel, { type Note } from "./NotesPanel";
+import GrowthChart from "./GrowthChart";
+import { Loading } from "@/components/patient-file/shared";
 import { isDentalSpecialty, isOptometrySpecialty, hasModule, PLAN_MODULES } from "@/lib/specialty";
 import Odontogram, { ToothRecordEntry } from "@/components/dental/Odontogram";
 import OptometryRecordPanel, { OptometryRecordEntry } from "@/components/optometry/OptometryRecordPanel";
@@ -43,29 +44,31 @@ export default function ClinicalDocumentationPanel({ patientId, specialty, modul
     const needsAttribution = !!assignedProfessionals;
     const [attributedTo, setAttributedTo] = useState(assignedProfessionals?.[0]?.id || "");
 
-    const [notes, setNotes] = useState<any[]>([]);
+    const [notes, setNotes] = useState<Note[]>([]);
+    const [failed, setFailed] = useState(false);
     const [toothRecords, setToothRecords] = useState<ToothRecordEntry[]>([]);
     const [optometryRecords, setOptometryRecords] = useState<OptometryRecordEntry[]>([]);
     const [loading, setLoading] = useState(true);
-    const [newNote, setNewNote] = useState("");
-    const [submitting, setSubmitting] = useState(false);
 
+    const notesUrl = `/api/psychologist/notes/${patientId}`;
     const endpoint = showOdontogram
         ? `/api/professional/tooth-records/${patientId}`
         : showOptometryRecord
             ? `/api/professional/optometry-records/${patientId}`
-            : `/api/psychologist/notes/${patientId}`;
+            : notesUrl;
 
     // `quiet` recarga sin desmontar la pantalla, para no perder lo dictado.
     const fetchData = async (quiet = false) => {
         if (!quiet) setLoading(true);
         try {
-            const res = await axios.get(endpoint);
+            const [res, written] = await Promise.all([axios.get(endpoint), endpoint === notesUrl ? null : axios.get(notesUrl)]);
             if (showOdontogram) setToothRecords(res.data);
             else if (showOptometryRecord) setOptometryRecords(res.data);
-            else setNotes(res.data);
+            setNotes((written ?? res).data);
+            setFailed(false);
         } catch (error) {
             console.error("Error fetching clinical documentation:", error);
+            if (!quiet) setFailed(true);
         } finally {
             setLoading(false);
         }
@@ -105,7 +108,7 @@ export default function ClinicalDocumentationPanel({ patientId, specialty, modul
 
     const noteArea = specialty === "PSYCHOLOGY" ? "psico" : "med";
     const savedNotes = useMemo(() => {
-        const perNote = [...notes].reverse().map((n) => decodeNote(n.content, noteArea)).filter((f) => f.length);
+        const perNote = [...notes].reverse().filter((n) => !n.voidedAt).map((n) => decodeNote(n.content, noteArea)).filter((f) => f.length);
         // En psicología el dibujo compara la última sesión con la anterior.
         return noteArea === "med" ? perNote.flat() : perNote.slice(-2).flatMap((f, i, a) => f.map((x) => ({ ...x, old: a.length > 1 && i === 0 })));
     }, [notes, noteArea]);
@@ -124,35 +127,9 @@ export default function ClinicalDocumentationPanel({ patientId, specialty, modul
         }
     };
 
-    const handleAddNote = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!newNote.trim()) return;
-        setSubmitting(true);
-        try {
-            await axios.post(endpoint, { content: newNote, ...attributionPayload });
-            setNewNote("");
-            fetchData();
-        } catch (error: any) {
-            toast.error(error.response?.data?.error || "Error al guardar la nota");
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const handleDeleteNote = async (noteId: string) => {
-        if (!confirm("¿Está seguro de que desea eliminar esta nota? Esta acción no se puede deshacer.")) return;
-        try {
-            await axios.delete(`/api/psychologist/notes/${patientId}/${noteId}`);
-            toast.success("Nota eliminada correctamente");
-            fetchData();
-        } catch (error) {
-            toast.error("Error al eliminar la nota");
-        }
-    };
-
     const attributionPicker = needsAttribution && assignedProfessionals && assignedProfessionals.length > 0 && (
         <div className="flex items-center gap-3 p-4 bg-primary/5 border border-primary/10 rounded-2xl">
-            <label className="text-xs font-bold text-gray-500 uppercase tracking-wider shrink-0">Registrar como</label>
+            <label className="text-xs font-bold text-gray-600 uppercase tracking-wider shrink-0">Registrar como</label>
             {assignedProfessionals.length === 1 ? (
                 <span className="text-sm font-bold text-primary">{assignedProfessionals[0].name}</span>
             ) : (
@@ -177,9 +154,11 @@ export default function ClinicalDocumentationPanel({ patientId, specialty, modul
         );
     }
 
+    if (failed) return <Loading failed retry={() => fetchData()} />;
+
     if (needsAttribution && (!assignedProfessionals || assignedProfessionals.length === 0)) {
         return (
-            <div className="bg-white p-8 rounded-[3rem] border border-dashed border-gray-200 text-center text-gray-400">
+            <div className="bg-white p-8 rounded-[3rem] border border-dashed border-gray-200 text-center text-gray-600">
                 Este paciente no tiene {isDental ? "un odontólogo" : isOptometry ? "un optómetra" : "un profesional"} asignado todavía.
             </div>
         );
@@ -189,7 +168,8 @@ export default function ClinicalDocumentationPanel({ patientId, specialty, modul
         return (
             <div className="space-y-6">
                 {attributionPicker}
-                <Odontogram records={toothRecords} onAddRecord={handleAddToothRecord} onSaved={() => fetchData(true)} renderTooth={(tooth) => <ToothImages patientId={patientId} tooth={tooth} />} />
+                <Odontogram draftKey={patientId} records={toothRecords} onAddRecord={handleAddToothRecord} onSaved={() => fetchData(true)} renderTooth={(tooth) => <ToothImages patientId={patientId} tooth={tooth} />} />
+                <NotesPanel patientId={patientId} notes={notes} extra={attributionPayload} onDone={() => fetchData(true)} hint={specialty === "ORTHODONTICS" ? "Aquí van arcos, elásticos y activaciones. Ej.: «Arco 16 NiTi superior, elásticos clase II»." : undefined} />
             </div>
         );
     }
@@ -198,8 +178,9 @@ export default function ClinicalDocumentationPanel({ patientId, specialty, modul
         return (
             <div className="space-y-6">
                 {attributionPicker}
-                <VoiceChart area="opto" saved={savedEyes} onSave={handleSaveEyes} />
+                <VoiceChart draftKey={patientId} area="opto" saved={savedEyes} onSave={handleSaveEyes} />
                 <OptometryRecordPanel records={optometryRecords} onAddRecord={handleAddOptometryRecord} />
+                <NotesPanel patientId={patientId} notes={notes} extra={attributionPayload} onDone={() => fetchData(true)} />
             </div>
         );
     }
@@ -215,76 +196,14 @@ export default function ClinicalDocumentationPanel({ patientId, specialty, modul
                         <p className="text-sm font-bold text-gray-800">
                             {isDental ? "El Odontograma" : "El Registro de Optometría"} no está incluido en tu plan actual
                         </p>
-                        <p className="text-xs text-gray-500 mt-1">Mientras tanto puedes seguir documentando las sesiones con notas de texto. Contacta a la plataforma para actualizar tu plan.</p>
+                        <p className="text-xs text-gray-600 mt-1">Mientras tanto puedes seguir documentando las sesiones con notas de texto. Contacta a la plataforma para actualizar tu plan.</p>
                     </div>
                 </div>
             )}
             {attributionPicker}
-            {!isDental && !isOptometry && <VoiceChart area={noteArea} saved={savedNotes} onSave={handleSaveNote} />}
-            <div className="flex items-center gap-3">
-                <div className="p-3 bg-primary/10 rounded-2xl text-primary">
-                    <StickyNote size={24} />
-                </div>
-                <h3 className="text-2xl font-light text-gray-800 dark:text-gray-100">Historial de Notas Clínicas</h3>
-            </div>
-
-            <div className="bg-white dark:bg-[#1a1a1a] p-8 rounded-[3rem] border border-gray-100 dark:border-gray-800 shadow-sm">
-                <form onSubmit={handleAddNote} className="space-y-4">
-                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">Nueva Nota de Seguimiento</label>
-                    <textarea
-                        required
-                        value={newNote}
-                        onChange={(e) => setNewNote(e.target.value)}
-                        placeholder="Escribe aquí los detalles del progreso de la sesión..."
-                        className="w-full bg-gray-50 dark:bg-[#2a2a2a] dark:text-white border border-transparent rounded-2xl px-6 py-4 focus:bg-white dark:focus:bg-[#333] focus:border-primary/20 outline-none transition-all min-h-[120px] resize-none"
-                    />
-                    <div className="flex justify-end">
-                        <button
-                            disabled={submitting}
-                            className="bg-primary text-white px-8 py-4 rounded-2xl font-bold flex items-center gap-3 hover:bg-primary-dark transition-all shadow-lg shadow-primary/20 disabled:opacity-50"
-                        >
-                            {submitting ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
-                            Guardar Nota
-                        </button>
-                    </div>
-                </form>
-            </div>
-
-            <div className="space-y-4">
-                {notes.length === 0 ? (
-                    <div className="p-12 text-center text-gray-400 italic">
-                        No hay notas registradas para este paciente.
-                    </div>
-                ) : (
-                    notes.map((note) => (
-                        <div key={note.id} className="bg-white dark:bg-[#1a1a1a] p-8 rounded-[3rem] border border-gray-100 dark:border-gray-800 shadow-sm relative overflow-hidden group hover:border-primary/20 transition-all">
-                            <div className="flex justify-between items-start mb-4">
-                                <div className="flex items-center gap-2">
-                                    <div className="w-8 h-8 bg-secondary/10 rounded-lg flex items-center justify-center text-secondary">
-                                        <History size={14} />
-                                    </div>
-                                    <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">
-                                        {format(new Date(note.createdAt), "d 'de' MMMM, yyyy", { locale: es })}
-                                    </span>
-                                </div>
-                                <span className="text-[10px] font-bold text-primary bg-primary/5 px-3 py-1 rounded-full uppercase">
-                                    {note.psychologist.user.name}
-                                </span>
-                            </div>
-                            <p className="text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap">{note.content}</p>
-                            <div className="absolute bottom-4 right-6 ">
-                                <button
-                                    onClick={() => handleDeleteNote(note.id)}
-                                    className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-all"
-                                    title="Eliminar nota"
-                                >
-                                    <Trash2 size={16} />
-                                </button>
-                            </div>
-                        </div>
-                    ))
-                )}
-            </div>
+            {!isDental && !isOptometry && <VoiceChart draftKey={patientId} area={noteArea} saved={savedNotes} onSave={handleSaveNote} />}
+            {specialty === "PEDIATRICS" && <GrowthChart notes={notes} />}
+            <NotesPanel patientId={patientId} notes={notes} extra={attributionPayload} onDone={() => fetchData(true)} />
         </div>
     );
 }

@@ -16,9 +16,9 @@ export default function AboutPage() {
     return (
         <div className="bg-white min-h-screen">
             {/* Navigation */}
-            <nav className="flex items-center justify-between px-8 py-6 md:px-16 bg-white/80 backdrop-blur-md sticky top-0 z-50">
+            <nav className="flex flex-wrap gap-3 items-center justify-between px-5 py-4 md:py-6 md:px-16 bg-white/80 backdrop-blur-md sticky top-0 z-50">
                 <Logo brandSubtitle="Management" />
-                <div className="flex gap-8 items-center text-sm font-medium text-gray-500">
+                <div className="flex flex-wrap gap-x-4 gap-y-2 md:gap-8 items-center text-sm font-medium text-gray-600">
                     <Link href="/about" className="text-primary font-bold">Nosotros</Link>
                     <Link href="/login" className="bg-primary text-white px-6 py-2.5 rounded-xl hover:bg-primary-dark transition-all">Ingresar</Link>
                 </div>
@@ -26,13 +26,13 @@ export default function AboutPage() {
 
             {/* Hero Section */}
             <section className="py-24 px-8 max-w-7xl mx-auto text-center space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-                <div className="inline-flex items-center gap-2 bg-secondary/10 text-secondary px-4 py-2 rounded-full text-xs font-bold uppercase tracking-widest">
+                <div className="inline-flex items-center gap-2 bg-secondary/10 text-secondary-dark px-4 py-2 rounded-full text-xs font-bold uppercase tracking-widest">
                     <Sparkles size={14} /> Nuestro Propósito
                 </div>
                 <h1 className="text-5xl md:text-7xl font-light text-gray-900 leading-tight max-w-4xl mx-auto">
                     Tecnología que cuida a <span className="italic text-primary">quienes cuidan.</span>
                 </h1>
-                <p className="text-xl text-gray-500 max-w-2xl mx-auto leading-relaxed">
+                <p className="text-xl text-gray-600 max-w-2xl mx-auto leading-relaxed">
                     HealthSaaS nació para eliminar la carga administrativa de los psicólogos y centros de salud mental, permitiéndoles enfocar toda su energía en el bienestar de sus pacientes.
                 </p>
             </section>
@@ -45,21 +45,21 @@ export default function AboutPage() {
                             <Zap size={32} />
                         </div>
                         <h3 className="text-2xl font-light text-primary mb-4">Eficiencia Operativa</h3>
-                        <p className="text-gray-500 text-sm leading-relaxed">Reduce el tiempo que dedicas a tareas administrativas. <Link href="/#ahorro" className="font-semibold text-primary underline">Calcula cuánto con tus datos</Link>.</p>
+                        <p className="text-gray-600 text-sm leading-relaxed">Reduce el tiempo que dedicas a tareas administrativas. <Link href="/#ahorro" className="font-semibold text-primary underline">Calcula cuánto con tus datos</Link>.</p>
                     </div>
                     <div className="p-10 bg-white rounded-[2.5rem] shadow-sm border border-gray-100 hover:border-secondary/20 transition-all group">
                         <div className="w-16 h-16 bg-secondary/10 rounded-2xl flex items-center justify-center text-secondary mb-6 group-hover:scale-110 transition-transform">
                             <Lock size={32} />
                         </div>
                         <h3 className="text-2xl font-light text-primary mb-4">Seguridad Total</h3>
-                        <p className="text-gray-500 text-sm leading-relaxed">Tus historias clínicas están protegidas: viajan cifradas y cada persona entra con su propia cuenta y rol.</p>
+                        <p className="text-gray-600 text-sm leading-relaxed">Tus historias clínicas están protegidas: viajan cifradas y cada persona entra con su propia cuenta y rol.</p>
                     </div>
                     <div className="p-10 bg-white rounded-[2.5rem] shadow-sm border border-gray-100 hover:border-tertiary/20 transition-all group">
                         <div className="w-16 h-16 bg-tertiary/10 rounded-2xl flex items-center justify-center text-tertiary mb-6 group-hover:scale-110 transition-transform">
                             <BarChart size={32} />
                         </div>
                         <h3 className="text-2xl font-light text-primary mb-4">Escalabilidad</h3>
-                        <p className="text-gray-500 text-sm leading-relaxed">Hecho para crecer contigo. Desde consultorios independientes hasta redes de centros internacionales.</p>
+                        <p className="text-gray-600 text-sm leading-relaxed">Hecho para crecer contigo. Desde consultorios independientes hasta redes de centros internacionales.</p>
                     </div>
                 </div>
             </section>
@@ -79,7 +79,7 @@ export default function AboutPage() {
                                     <div className="mt-1"><Target className="text-primary" size={20} /></div>
                                     <div>
                                         <h4 className="font-bold text-gray-900">{item.title}</h4>
-                                        <p className="text-gray-500 text-sm">{item.desc}</p>
+                                        <p className="text-gray-600 text-sm">{item.desc}</p>
                                     </div>
                                 </div>
                             ))}
@@ -88,7 +88,7 @@ export default function AboutPage() {
                     <div className="flex-1 bg-primary p-12 rounded-[4rem] text-white space-y-8 relative overflow-hidden">
                         <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full -mr-32 -mt-32" />
                         <h3 className="text-3xl font-light italic">"Nuestra visión es ser la infraestructura digital de la salud mental en Latinoamérica."</h3>
-                        <p className="text-white/50 text-sm">— El Equipo de HealthSaaS</p>
+                        <p className="text-white/80 text-sm">— El Equipo de HealthSaaS</p>
                     </div>
                 </div>
             </section>
@@ -112,7 +112,7 @@ export default function AboutPage() {
                         <Link href="/" className="hover:text-primary">Inicio</Link>
                         <Link href="/privacy" className="hover:text-primary">Privacidad</Link>
                     </div>
-                    <p className="text-[10px] tracking-widest uppercase text-center md:text-right">© 2026 HealthSaaS Group. Todos los derechos reservados.</p>
+                    <p className="text-xs tracking-widest uppercase text-center md:text-right">© 2026 HealthSaaS Group. Todos los derechos reservados.</p>
                 </div>
             </footer>
         </div>

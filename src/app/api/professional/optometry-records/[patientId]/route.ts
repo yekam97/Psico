@@ -16,7 +16,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ pati
     const role = (session?.user as any)?.role;
 
     if (!session || (role !== "PSYCHOLOGIST" && role !== "ADMIN")) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
     }
 
     const companyId = (session.user as any).companyId;
@@ -28,14 +28,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ pati
                 where: { patientId, psychologistId: doctorId }
             });
             if (!assignment) {
-                return NextResponse.json({ error: "Patient not assigned to you" }, { status: 403 });
+                return NextResponse.json({ error: "Ese paciente no está asignado a ti." }, { status: 403 });
             }
         } else {
             const patient = await prisma.profile.findFirst({
                 where: { id: patientId, user: { companyId } }
             });
             if (!patient) {
-                return NextResponse.json({ error: "Patient not found" }, { status: 404 });
+                return NextResponse.json({ error: "Paciente no encontrado." }, { status: 404 });
             }
         }
 
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ pati
         return NextResponse.json(records.map((r: any) => ({ ...r, notes: r.notes && decryptText(r.notes) })));
     } catch (error) {
         console.error("Error fetching optometry records:", error);
-        return NextResponse.json({ error: "Error fetching optometry records" }, { status: 500 });
+        return NextResponse.json({ error: "No se pudo cargar la información. Inténtalo de nuevo." }, { status: 500 });
     }
 }
 
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pat
     const role = (session?.user as any)?.role;
 
     if (!session || (role !== "PSYCHOLOGIST" && role !== "ADMIN")) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
     }
 
     const hasAnyValue = ["odSphere", "odCylinder", "odAxis", "odVisualAcuity", "osSphere", "osCylinder", "osAxis", "osVisualAcuity"]
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pat
                 where: { patientId, psychologistId: doctorId }
             });
             if (!assignment) {
-                return NextResponse.json({ error: "Patient not assigned to you" }, { status: 403 });
+                return NextResponse.json({ error: "Ese paciente no está asignado a ti." }, { status: 403 });
             }
         } else {
             if (!attributedToId) {
@@ -127,6 +127,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pat
         return NextResponse.json({ ...record, notes: notes || null });
     } catch (error) {
         console.error("Error creating optometry record:", error);
-        return NextResponse.json({ error: "Error creating optometry record" }, { status: 500 });
+        return NextResponse.json({ error: "No se pudo guardar el examen. Inténtalo de nuevo." }, { status: 500 });
     }
 }

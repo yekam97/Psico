@@ -118,3 +118,29 @@ export async function clinicalPdf(d: {
     await s.signature(d.kind === "RDA" ? null : d.professional.signature, [d.professional.user.name || "", d.professional.specialty || "", d.professional.license ? `Registro profesional ${d.professional.license}` : ""].filter(Boolean));
     return s.bytes(`${DOCUMENT_LABELS[d.kind]} ${d.id}`);
 }
+
+export async function historyPdf(d: {
+    company: Center; patient: { documentType: string | null; documentNumber: string | null; birthDate: string | null; allergies: string | null; insurer: string | null; user: { name: string | null } };
+    entries: { at: Date; by: string | null; title: string; text: string; voided: string | null }[];
+}) {
+    const s = await Sheet.open("Historia clínica"), now = new Date();
+    s.center(d.company);
+    s.text("Historia clínica", { size: 16, bold: true, gap: 4 });
+    s.pair("Paciente", d.patient.user.name);
+    s.pair("Documento", [d.patient.documentType, d.patient.documentNumber].filter(Boolean).join(" "));
+    if (d.patient.birthDate) s.pair("Edad", `${ageOn(d.patient.birthDate, now)} años`);
+    s.pair("Aseguradora", d.patient.insurer);
+    s.pair("Alergias", d.patient.allergies || "Sin registro en la plataforma");
+    s.pair("Generada", when(now));
+    s.text("Las imágenes, fórmulas y consentimientos se descargan aparte.", { size: 9.5, color: SOFT });
+    s.rule();
+    if (!d.entries.length) s.text("Sin registros.");
+    for (const e of d.entries) {
+        s.room(56);
+        s.text(e.title, { bold: true });
+        s.text(`${when(e.at)}, ${e.by || ""}`, { size: 9.5, color: SOFT });
+        if (e.voided) s.text(e.voided, { bold: true, color: RED });
+        s.text(e.text, { gap: 8 });
+    }
+    return s.bytes("Historia clínica");
+}

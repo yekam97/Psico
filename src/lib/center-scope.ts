@@ -11,6 +11,12 @@ export async function profilesInCenter(ids: string[], companyId: string, role: "
     return count === unique.length;
 }
 
+/** Correo ya usado, sin importar mayúsculas. */
+export const emailTaken = (email: string, exceptId?: string) => prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" }, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { id: true } });
+
+/** Paciente del centro que puede manejar a otros: tiene cuenta y no depende de nadie. */
+export const findGuardian = (userId: string, companyId: string) => prisma.user.findFirst({ where: { id: String(userId), companyId, role: "PATIENT", portalAccess: true, guardianId: null }, select: { id: true } });
+
 /** Quita la contraseña cifrada antes de responder al navegador. */
 export function withoutPassword<T extends object>(user: T): Omit<T, "password"> {
     const copy = { ...user } as Record<string, unknown>;

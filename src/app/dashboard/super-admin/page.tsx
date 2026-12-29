@@ -100,7 +100,7 @@ export default function SuperAdminCompaniesPage() {
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div>
                     <h2 className="text-3xl font-light text-gray-800">Centros de Salud</h2>
-                    <p className="text-gray-500 mt-1">Administra todos los centros registrados en la plataforma.</p>
+                    <p className="text-gray-600 mt-1">Administra todos los centros registrados en la plataforma.</p>
                 </div>
                 <button
                     onClick={() => setIsModalOpen(true)}
@@ -112,8 +112,8 @@ export default function SuperAdminCompaniesPage() {
 
             {companies.length === 0 ? (
                 <div className="text-center py-20 bg-white rounded-[3rem] border border-dashed border-gray-200">
-                    <Building2 className="mx-auto text-gray-300 mb-4" size={48} />
-                    <p className="text-gray-500">Todavía no hay centros registrados.</p>
+                    <Building2 className="mx-auto text-gray-600 mb-4" size={48} />
+                    <p className="text-gray-600">Todavía no hay centros registrados.</p>
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -122,7 +122,7 @@ export default function SuperAdminCompaniesPage() {
                             <div className="flex justify-between items-start">
                                 <div>
                                     <h3 className="text-xl font-bold text-gray-800">{c.name}</h3>
-                                    <p className="text-xs text-gray-400">{c.domain}</p>
+                                    <p className="text-xs text-gray-600">{c.domain}</p>
                                 </div>
                                 <span className="bg-primary/10 text-primary text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-full">
                                     {specialtyLabel(c.specialty)}
@@ -131,24 +131,24 @@ export default function SuperAdminCompaniesPage() {
 
                             <div className="grid grid-cols-3 gap-3 text-center">
                                 <div className="bg-gray-50 rounded-2xl py-3">
-                                    <UserCog size={16} className="mx-auto text-gray-400 mb-1" />
+                                    <UserCog size={16} className="mx-auto text-gray-600 mb-1" />
                                     <p className="text-lg font-bold text-gray-800">{c.counts.admins}</p>
-                                    <p className="text-[10px] text-gray-400 uppercase">Admins</p>
+                                    <p className="text-xs text-gray-600 uppercase">Admins</p>
                                 </div>
                                 <div className="bg-gray-50 rounded-2xl py-3">
-                                    <Users size={16} className="mx-auto text-gray-400 mb-1" />
+                                    <Users size={16} className="mx-auto text-gray-600 mb-1" />
                                     <p className="text-lg font-bold text-gray-800">{c.counts.professionals}</p>
-                                    <p className="text-[10px] text-gray-400 uppercase truncate">Prof.</p>
+                                    <p className="text-xs text-gray-600 uppercase truncate">Prof.</p>
                                 </div>
                                 <div className="bg-gray-50 rounded-2xl py-3">
-                                    <Ticket size={16} className="mx-auto text-gray-400 mb-1" />
+                                    <Ticket size={16} className="mx-auto text-gray-600 mb-1" />
                                     <p className="text-lg font-bold text-gray-800">{c.counts.patients}</p>
-                                    <p className="text-[10px] text-gray-400 uppercase">Pacientes</p>
+                                    <p className="text-xs text-gray-600 uppercase">Pacientes</p>
                                 </div>
                             </div>
 
                             <div>
-                                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">Plan</label>
+                                <label className="text-xs font-bold text-gray-600 uppercase tracking-wider block mb-2">Plan</label>
                                 <select
                                     value={c.planId || ""}
                                     onChange={(e) => handlePlanChange(c.id, e.target.value)}
@@ -170,23 +170,23 @@ export default function SuperAdminCompaniesPage() {
                     <div className="bg-white rounded-[3rem] w-full min-w-0 max-w-lg overflow-hidden shadow-2xl animate-in zoom-in duration-300 max-h-[90vh] flex flex-col">
                         <div className="p-8 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
                             <h3 className="text-xl font-bold text-gray-800">Crear Nuevo Centro</h3>
-                            <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+                            <button onClick={() => setIsModalOpen(false)} className="text-gray-600 hover:text-gray-600">
                                 <X size={24} />
                             </button>
                         </div>
                         <form onSubmit={handleCreate} className="p-8 space-y-5 overflow-y-auto">
                             <div>
-                                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">Nombre del Centro</label>
+                                <label className="text-xs font-bold text-gray-600 uppercase tracking-wider block mb-2">Nombre del Centro</label>
                                 <input required type="text" value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })}
                                     className="w-full bg-gray-50 border border-transparent rounded-2xl text-gray-900 px-5 py-4 focus:bg-white focus:border-primary/20 outline-none transition-all text-sm" />
                             </div>
                             <div>
-                                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">Dominio (único)</label>
+                                <label className="text-xs font-bold text-gray-600 uppercase tracking-wider block mb-2">Dominio (único)</label>
                                 <input required type="text" placeholder="ej. sonrisas.healthsaas.com" value={form.domain} onChange={(e) => setForm({ ...form, domain: e.target.value })}
                                     className="w-full bg-gray-50 border border-transparent rounded-2xl text-gray-900 px-5 py-4 focus:bg-white focus:border-primary/20 outline-none transition-all text-sm" />
                             </div>
                             <div>
-                                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">Especialidad</label>
+                                <label className="text-xs font-bold text-gray-600 uppercase tracking-wider block mb-2">Especialidad</label>
                                 <select required value={form.specialty} onChange={(e) => setForm({ ...form, specialty: e.target.value })}
                                     className="w-full bg-gray-50 border border-transparent rounded-2xl text-gray-900 px-5 py-4 focus:bg-white focus:border-primary/20 outline-none transition-all text-sm">
                                     {SPECIALTIES.map((s) => (
@@ -195,7 +195,7 @@ export default function SuperAdminCompaniesPage() {
                                 </select>
                             </div>
                             <div>
-                                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">Plan</label>
+                                <label className="text-xs font-bold text-gray-600 uppercase tracking-wider block mb-2">Plan</label>
                                 <select value={form.planId} onChange={(e) => setForm({ ...form, planId: e.target.value })}
                                     className="w-full bg-gray-50 border border-transparent rounded-2xl text-gray-900 px-5 py-4 focus:bg-white focus:border-primary/20 outline-none transition-all text-sm">
                                     <option value="">Sin plan (ilimitado)</option>
@@ -208,17 +208,17 @@ export default function SuperAdminCompaniesPage() {
                             <div className="pt-4 border-t border-gray-50 space-y-5">
                                 <p className="text-xs font-bold text-primary uppercase tracking-wider">Cuenta del Administrador</p>
                                 <div>
-                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">Nombre</label>
+                                    <label className="text-xs font-bold text-gray-600 uppercase tracking-wider block mb-2">Nombre</label>
                                     <input required type="text" value={form.adminName} onChange={(e) => setForm({ ...form, adminName: e.target.value })}
                                         className="w-full bg-gray-50 border border-transparent rounded-2xl text-gray-900 px-5 py-4 focus:bg-white focus:border-primary/20 outline-none transition-all text-sm" />
                                 </div>
                                 <div>
-                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">Correo</label>
+                                    <label className="text-xs font-bold text-gray-600 uppercase tracking-wider block mb-2">Correo</label>
                                     <input required type="email" value={form.adminEmail} onChange={(e) => setForm({ ...form, adminEmail: e.target.value })}
                                         className="w-full bg-gray-50 border border-transparent rounded-2xl text-gray-900 px-5 py-4 focus:bg-white focus:border-primary/20 outline-none transition-all text-sm" />
                                 </div>
                                 <div>
-                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">Contraseña</label>
+                                    <label className="text-xs font-bold text-gray-600 uppercase tracking-wider block mb-2">Contraseña</label>
                                     <input required type="password" value={form.adminPassword} onChange={(e) => setForm({ ...form, adminPassword: e.target.value })}
                                         className="w-full bg-gray-50 border border-transparent rounded-2xl text-gray-900 px-5 py-4 focus:bg-white focus:border-primary/20 outline-none transition-all text-sm" />
                                 </div>

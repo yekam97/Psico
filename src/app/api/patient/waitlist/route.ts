@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
     const session = await getServerSession(authOptions);
     const user = session?.user as any;
     if (!user || user.role !== "PATIENT" || !user.profileId) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
     }
     const { psychologistId, date } = await req.json();
     if (!psychologistId || !/^\d{4}-\d{2}-\d{2}$/.test(date || "")) {
@@ -29,4 +29,13 @@ export async function POST(req: NextRequest) {
         console.error("Error joining waitlist:", error);
         return NextResponse.json({ error: "No se pudo guardar tu solicitud" }, { status: 500 });
     }
+}
+
+/** Salirse de la lista. */
+export async function DELETE(req: NextRequest) {
+    const user = (await getServerSession(authOptions))?.user as any;
+    if (user?.role !== "PATIENT" || !user.profileId) return NextResponse.json({ error: "Entra con tu cuenta de paciente." }, { status: 401 });
+    const id = req.nextUrl.searchParams.get("id") || "";
+    await prisma.waitlist.deleteMany({ where: { id, patientId: user.profileId, companyId: user.companyId } });
+    return NextResponse.json({ success: true });
 }

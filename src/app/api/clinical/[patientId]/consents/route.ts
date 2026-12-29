@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { clean, fail, patientAccess } from "@/lib/patient-access";
+import { clean, fail, patientAccess, tellPatient } from "@/lib/patient-access";
 import { decryptText, encryptText } from "@/lib/clinical-crypto";
 
 type Params = { params: Promise<{ patientId: string }> };
@@ -25,5 +25,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     const form = await prisma.consentForm.create({
         data: { companyId: access.companyId, patientId: access.patientId, authorName: access.userName, title, body: encryptText(text) }, select: { id: true }
     });
+    await tellPatient(access, `Tienes un consentimiento por leer y firmar: «${title}». Ábrelo en Mi Salud.`);
     return NextResponse.json(form);
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { formatInTimeZone } from "date-fns-tz";
 import { es } from "date-fns/locale";
 import prisma from "@/lib/prisma";
+import { inboxOf } from "@/lib/people";
 import { CLINIC_TIMEZONE, clinicDayBounds } from "@/lib/timezone";
 import { professionalLabel } from "@/lib/specialty";
 import { internationalPhone, sendReminder, whatsappEnabled } from "@/lib/whatsapp";
@@ -17,7 +18,7 @@ export const maxDuration = 60;
 export async function GET(req: NextRequest) {
     const secret = process.env.CRON_SECRET;
     if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
     }
 
     const tomorrow = formatInTimeZone(new Date(Date.now() + 24 * 60 * 60 * 1000), CLINIC_TIMEZONE, "yyyy-MM-dd");
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
             where: { status: "SCHEDULED", startTime: { gte: start, lte: end } },
             include: {
                 company: { select: { specialty: true } },
-                patient: { select: { phone: true, whatsappOptIn: true, user: { select: { id: true, name: true, portalAccess: true } } } },
+                patient: { select: { phone: true, whatsappOptIn: true, user: { select: { id: true, name: true, portalAccess: true, guardianId: true } } } },
                 psychologist: { select: { user: { select: { name: true } } } }
             }
         });
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest) {
                     }
                 }
                 // Sin acceso al portal no hay dónde leer el mensaje
-                if (!a.patient.user.portalAccess) continue;
+                if (!a.patient.user.portalAccess && !a.patient.user.guardianId) continue;
                 if (!(a.companyId in senders)) {
                     const admin = await prisma.user.findFirst({ where: { companyId: a.companyId, role: "ADMIN" }, orderBy: { createdAt: "asc" }, select: { id: true } });
                     senders[a.companyId] = admin?.id ?? null;
@@ -60,14 +61,14 @@ export async function GET(req: NextRequest) {
 
                 const when = formatInTimeZone(a.startTime, CLINIC_TIMEZONE, "EEEE d 'de' MMMM, h:mm a", { locale: es });
                 const content = [
-                    "Recordatorio: tienes una cita mañana.",
+                    a.patient.user.guardianId ? `Recordatorio: ${a.patient.user.name} tiene una cita mañana.` : "Recordatorio: tienes una cita mañana.",
                     "",
                     `📅 ${when}`,
                     `👤 ${professionalLabel(a.company.specialty)}: ${a.psychologist.user.name}`,
                     `📍 ${a.type === "VIRTUAL" ? "Virtual" : "Presencial"}`,
                     ...(a.type === "VIRTUAL" && a.meetingLink ? ["", `🔗 ${a.meetingLink}`] : [])
                 ].join("\n");
-                const message = { companyId: a.companyId, senderId, receiverId: a.patient.user.id, content };
+                const message = { companyId: a.companyId, senderId, receiverId: inboxOf(a.patient.user), content };
                 const sent = await (prisma as any).message.findFirst({ where: message, select: { id: true } });
                 if (!sent) await (prisma as any).message.create({ data: message });
             } catch (error) {

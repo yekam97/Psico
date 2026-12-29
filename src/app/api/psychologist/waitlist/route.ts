@@ -7,7 +7,7 @@ export async function GET() {
     const session = await getServerSession(authOptions);
 
     if (!session || !["PSYCHOLOGIST", "ADMIN"].includes((session.user as any).role)) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
     }
 
     const companyId = (session.user as any).companyId;
@@ -23,7 +23,7 @@ export async function GET() {
             include: {
                 patient: {
                     include: {
-                        user: { select: { id: true, name: true } }
+                        user: { select: { id: true, name: true, guardianId: true } }
                     }
                 }
             },
@@ -33,7 +33,7 @@ export async function GET() {
         const formattedWaitlist = waitlist.map((w: any) => ({
             id: w.id,
             name: w.patient.user.name,
-            userId: w.patient.user.id,
+            userId: w.patient.user.guardianId || w.patient.user.id,
             patientId: w.patientId,
             addedDate: w.createdAt,
             preferredDate: w.preferredDate
@@ -42,7 +42,7 @@ export async function GET() {
         return NextResponse.json(formattedWaitlist);
     } catch (error) {
         console.error("Error fetching waitlist:", error);
-        return NextResponse.json({ error: "Error fetching waitlist" }, { status: 500 });
+        return NextResponse.json({ error: "No se pudo cargar la información. Inténtalo de nuevo." }, { status: 500 });
     }
 }
 
@@ -51,7 +51,7 @@ export async function DELETE(req: NextRequest) {
     const user = session?.user as any;
 
     if (!user || !["PSYCHOLOGIST", "ADMIN"].includes(user.role)) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
     }
 
     const id = req.nextUrl.searchParams.get("id");
@@ -66,6 +66,6 @@ export async function DELETE(req: NextRequest) {
         return NextResponse.json({ success: true });
     } catch (error) {
         console.error("Error removing from waitlist:", error);
-        return NextResponse.json({ error: "Error removing from waitlist" }, { status: 500 });
+        return NextResponse.json({ error: "No se pudo quitar de la lista." }, { status: 500 });
     }
 }

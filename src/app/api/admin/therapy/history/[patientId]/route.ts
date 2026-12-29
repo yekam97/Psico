@@ -11,7 +11,7 @@ export async function GET(
     const { patientId } = await context.params;
 
     if (!session || (session.user as any).role !== "ADMIN") {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
     }
 
     const companyId = (session.user as any).companyId;
@@ -38,6 +38,6 @@ export async function GET(
         return NextResponse.json(history);
     } catch (error) {
         console.error("Error fetching therapy history:", error);
-        return NextResponse.json({ error: "Error fetching history" }, { status: 500 });
+        return NextResponse.json({ error: "No se pudo cargar la información. Inténtalo de nuevo." }, { status: 500 });
     }
 }

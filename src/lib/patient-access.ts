@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "./auth-options";
 import prisma from "./prisma";
+import { inboxOf } from "./people";
+import { notify } from "./scheduling";
 
 export interface Access {
     role: "ADMIN" | "PSYCHOLOGIST" | "PATIENT";
@@ -38,5 +40,10 @@ export async function signingProfessional(access: Access, requested: unknown): P
         where: { patientId: access.patientId, psychologistId: requested, psychologist: { user: { companyId: access.companyId } } }, select: { id: true }
     });
     return assigned ? requested : null;
+}
+/** Avisa al paciente (o a su acudiente) que tiene algo por revisar en Mi Salud. */
+export async function tellPatient(access: Access, content: string) {
+    const user = (await prisma.profile.findUnique({ where: { id: access.patientId }, select: { user: { select: { id: true, name: true, guardianId: true } } } }))?.user;
+    if (user) await notify(access.companyId, access.userId, [[inboxOf(user), `${user.guardianId ? `${user.name}: ` : ""}${content}`]]);
 }
 export const clean = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");

@@ -7,7 +7,7 @@ export function EmptyState({ title, description, icon: Icon = Info }: { title: s
                 <Icon size={48} strokeWidth={1} />
             </div>
             <h3 className="text-2xl font-bold text-gray-800 mb-3">{title}</h3>
-            <p className="text-sm text-gray-500 max-w-sm mx-auto leading-relaxed">{description}</p>
+            <p className="text-sm text-gray-600 max-w-sm mx-auto leading-relaxed">{description}</p>
         </div>
     );
 }

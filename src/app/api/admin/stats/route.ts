@@ -2,34 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth-options";
 import prisma from "@/lib/prisma";
-import {
-    startOfMonth,
-    endOfMonth,
-    subMonths,
-    startOfDay,
-    endOfDay,
-    startOfWeek,
-    endOfWeek,
-    format
-} from "date-fns";
+import { addDaysTo, clinicDayBounds, clinicMonthBounds, clinicToday, mondayOf } from "@/lib/timezone";
 
 export async function GET() {
     const session = await getServerSession(authOptions);
 
     if (!session || (session.user as any).role !== "ADMIN") {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
     }
 
     const companyId = (session.user as any).companyId;
-    const now = new Date();
-    const currentMonthStart = startOfMonth(now);
-    const currentMonthEnd = endOfMonth(now);
-    const prevMonthStart = startOfMonth(subMonths(now, 1));
-    const prevMonthEnd = endOfMonth(subMonths(now, 1));
-    const todayStart = startOfDay(now);
-    const todayEnd = endOfDay(now);
-    const weekStart = startOfWeek(now);
-    const weekEnd = endOfWeek(now);
+    const today = clinicToday(), thisMonth = today.slice(0, 7), monday = mondayOf(today);
+    const { start: currentMonthStart, end: currentMonthEnd } = clinicMonthBounds(thisMonth);
+    const { start: prevMonthStart, end: prevMonthEnd } = clinicMonthBounds(thisMonth, -1);
+    const { start: todayStart, end: todayEnd } = clinicDayBounds(today);
+    const weekStart = clinicDayBounds(monday).start, weekEnd = clinicDayBounds(addDaysTo(monday, 6)).end;
 
     try {
         // 1. Total Appointments (Current Month)
@@ -52,7 +39,7 @@ export async function GET() {
 
         // 3. Today's Appointments
         const todayAppointments = await prisma.appointment.count({
-            where: { companyId, startTime: { gte: todayStart, lte: todayEnd } }
+            where: { companyId, status: { not: "CANCELLED" }, startTime: { gte: todayStart, lte: todayEnd } }
         });
 
         // 4. Weekly Cancellations with details
@@ -81,12 +68,11 @@ export async function GET() {
         // 5. Chart Data (Last 3 Months)
         const chartData = [];
         for (let i = 2; i >= 0; i--) {
-            const mStart = startOfMonth(subMonths(now, i));
-            const mEnd = endOfMonth(subMonths(now, i));
+            const { month, start: mStart, end: mEnd } = clinicMonthBounds(thisMonth, -i);
             const count = await prisma.appointment.count({
                 where: { companyId, startTime: { gte: mStart, lte: mEnd } }
             });
-            chartData.push({ month: format(mStart, 'MMM'), appointments: count });
+            chartData.push({ month: new Date(`${month}-15T12:00:00Z`).toLocaleDateString("es-CO", { month: "short", timeZone: "UTC" }), appointments: count });
         }
 
         // 6. Growth Calculations
@@ -107,6 +93,6 @@ export async function GET() {
         });
     } catch (error) {
         console.error("Error fetching stats:", error);
-        return NextResponse.json({ error: "Error fetching stats" }, { status: 500 });
+        return NextResponse.json({ error: "No se pudo cargar la información. Inténtalo de nuevo." }, { status: 500 });
     }
 }

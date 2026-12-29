@@ -1,4 +1,5 @@
 import { fromZonedTime, formatInTimeZone } from "date-fns-tz";
+import { es } from "date-fns/locale";
 
 /**
  * Single timezone for the whole platform (all tenants operate in Colombia today).
@@ -51,3 +52,25 @@ export function clinicDayBounds(dateOnly: string): { start: Date; end: Date } {
         end: fromZonedTime(`${dateOnly}T23:59:59.999`, CLINIC_TIMEZONE)
     };
 }
+
+/** Hoy en Colombia, "YYYY-MM-DD", sin importar la hora del servidor. */
+export const clinicToday = (now = new Date()) => formatInTimeZone(now, CLINIC_TIMEZONE, "yyyy-MM-dd");
+
+export const addDaysTo = (date: string, n: number) => {
+    const [y, m, d] = date.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+};
+
+/** Primer y último instante de un mes "YYYY-MM"; `offset` corre meses. */
+export function clinicMonthBounds(month: string, offset = 0) {
+    const [y, m] = month.split("-").map(Number);
+    const first = new Date(Date.UTC(y, m - 1 + offset, 1)).toISOString().slice(0, 10);
+    const last = new Date(Date.UTC(y, m + offset, 0)).toISOString().slice(0, 10);
+    return { month: first.slice(0, 7), start: clinicDayBounds(first).start, end: clinicDayBounds(last).end };
+}
+
+/** Lunes de la semana a la que pertenece una fecha. */
+export const mondayOf = (date: string) => addDaysTo(date, -((dayOfWeekForDateString(date) + 6) % 7));
+
+/** "lunes 28 de diciembre, 3:00 p. m.", siempre en hora de Colombia. */
+export const longClinicDate = (d: Date) => formatInTimeZone(d, CLINIC_TIMEZONE, "EEEE d 'de' MMMM, h:mm a", { locale: es });

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { clean, fail, patientAccess } from "@/lib/patient-access";
+import { clean, fail, patientAccess, tellPatient } from "@/lib/patient-access";
 import { isTooth } from "@/lib/voice/parser";
 
 type Params = { params: Promise<{ patientId: string }> };
@@ -39,5 +39,6 @@ export async function POST(req: NextRequest, { params }: Params) {
             items, total: items.reduce((s, i) => s + i.price, 0), notes: clean(body.notes, 500) || null
         }
     });
+    await tellPatient(access, "Tienes un presupuesto por revisar. Ábrelo en Mi Salud.");
     return NextResponse.json(budget);
 }

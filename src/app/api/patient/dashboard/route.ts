@@ -1,49 +1,42 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth-options";
 import prisma from "@/lib/prisma";
+import { fail } from "@/lib/patient-access";
+import { clinicToday } from "@/lib/timezone";
+import { sessionLabel } from "@/lib/specialty";
 
-export async function GET(req: NextRequest) {
-    const session = await getServerSession(authOptions);
-
-    if (!session || (session.user as any).role !== "PATIENT") {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const userId = (session.user as any).id;
-    const companyId = (session.user as any).companyId;
-
+// Inicio del paciente: citas, saldo, lo que tiene pendiente y cómo contactar al
+// centro. `profileId` es el del hijo cuando un acudiente lo está viendo.
+export async function GET() {
+    const user = (await getServerSession(authOptions))?.user as any;
+    if (user?.role !== "PATIENT" || !user.profileId) return fail("Entra con tu cuenta de paciente.", 401);
+    const { companyId, profileId } = user, mine = { patientId: profileId, companyId };
     try {
-        const user = await (prisma as any).user.findUnique({
-            where: { id: userId },
-            include: {
-                profile: {
-                    include: {
-                        therapyInventory: true,
-                        appointments: {
-                            where: { companyId },
-                            include: {
-                                psychologist: {
-                                    include: { user: { select: { name: true } } }
-                                }
-                            },
-                            orderBy: { startTime: "desc" }
-                        }
-                    }
-                }
-            }
-        });
-
-        if (!user || !user.profile) {
-            return NextResponse.json({ error: "Profile not found" }, { status: 404 });
-        }
-
+        const [profile, appointments, company, consents, budgets, waitlist, people, assigned] = await Promise.all([
+            prisma.profile.findUnique({ where: { id: profileId }, select: { therapyInventory: { select: { remaining: true } } } }),
+            prisma.appointment.findMany({
+                where: mine, orderBy: { startTime: "desc" }, take: 100,
+                select: { id: true, startTime: true, endTime: true, status: true, type: true, meetingLink: true, confirmedAt: true, cancellationReason: true, psychologistId: true, psychologist: { select: { user: { select: { name: true } } } } }
+            }),
+            prisma.company.findUnique({ where: { id: companyId }, select: { name: true, address: true, phone: true, specialty: true } }),
+            prisma.consentForm.count({ where: { ...mine, signedAt: null, voidedAt: null } }),
+            prisma.budget.count({ where: { ...mine, status: "SENT" } }),
+            prisma.waitlist.findMany({ where: mine, orderBy: { createdAt: "asc" } }),
+            prisma.user.findMany({ where: { guardianId: user.id, companyId }, select: { name: true, profile: { select: { id: true } } }, orderBy: { name: "asc" } }),
+            prisma.patientPsychologist.findMany({ where: { patientId: profileId }, select: { psychologist: { select: { id: true, user: { select: { name: true } } } } } })
+        ]);
+        if (!profile) return fail("No encontramos tu perfil.", 404);
+        const names = new Map(assigned.map((a) => [a.psychologist.id, a.psychologist.user.name]));
         return NextResponse.json({
-            therapyBalance: user.profile.therapyInventory?.remaining || 0,
-            appointments: user.profile.appointments
+            therapyBalance: profile.therapyInventory?.remaining || 0,
+            sessions: sessionLabel(company?.specialty),
+            appointments, center: company, pending: { consents, budgets }, hasProfessional: assigned.length > 0,
+            waitlist: waitlist.map((w) => ({ id: w.id, psychologistId: w.psychologistId, professional: names.get(w.psychologistId) || "tu profesional", date: w.preferredDate ? clinicToday(w.preferredDate) : null })),
+            people: people.map((p) => ({ id: p.profile?.id, name: p.name })), viewing: user.actingName ? { id: profileId, name: user.actingName } : null
         });
     } catch (error) {
         console.error("Error fetching patient dashboard:", error);
-        return NextResponse.json({ error: "Error fetching dashboard data" }, { status: 500 });
+        return fail("No se pudo cargar tu información. Inténtalo de nuevo.", 500);
     }
 }

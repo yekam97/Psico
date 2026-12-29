@@ -7,13 +7,13 @@ export async function GET() {
     const session = await getServerSession(authOptions);
 
     if (!session) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
     }
 
     const companyId = (session.user as any).companyId;
     if (!companyId) {
         console.error("Admin settings requested but no companyId in session.");
-        return NextResponse.json({ error: "No company associated with this account" }, { status: 400 });
+        return NextResponse.json({ error: "Esta cuenta no tiene un centro asociado." }, { status: 400 });
     }
 
     try {
@@ -46,12 +46,12 @@ export async function PUT(req: NextRequest) {
     const session = await getServerSession(authOptions);
 
     if (!session || (session.user as any).role !== "ADMIN") {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
     }
 
     const companyId = (session.user as any).companyId;
     if (!companyId) {
-        return NextResponse.json({ error: "No companyId found" }, { status: 400 });
+        return NextResponse.json({ error: "Esta cuenta no tiene un centro asociado." }, { status: 400 });
     }
 
     const { logoUrl, primaryColor, secondaryColor, tertiaryColor, businessHours, physicalRooms } = await req.json();

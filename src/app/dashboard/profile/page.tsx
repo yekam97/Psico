@@ -14,11 +14,14 @@ import {
 } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
+import Link from "next/link";
+import { useBranding } from "@/components/providers/BrandingProvider";
 import { ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
 import { storage } from "@/lib/firebase";
 
 export default function ProfilePage() {
     const { data: session, update: updateSession } = useSession();
+    const { refreshBranding } = useBranding();
     const role = (session?.user as any)?.role;
 
     const [formData, setFormData] = useState({
@@ -118,7 +121,7 @@ export default function ProfilePage() {
                 await axios.put("/api/admin/settings", {
                     ...branding,
                 });
-                toast.success("Branding actualizado correctamente");
+                await refreshBranding();
             }
 
             await updateSession({ name: res.data.name, avatarUrl: res.data.avatarUrl });
@@ -127,7 +130,7 @@ export default function ProfilePage() {
             setTimeout(() => setSuccess(false), 3000);
             toast.success("Perfil actualizado");
         } catch (error) {
-            toast.error("Error al guardar los cambios");
+            toast.error((error as any).response?.data?.error || "Error al guardar los cambios");
         } finally {
             setIsSaving(false);
         }
@@ -143,22 +146,22 @@ export default function ProfilePage() {
 
     return (
         <div className="max-w-4xl animate-in fade-in duration-700 space-y-10">
-            <div className="flex justify-between items-end border-b border-gray-50 pb-8">
+            <div className="flex flex-wrap gap-3 justify-between items-end border-b border-gray-50 pb-8">
                 <div>
                     <h2 className="text-3xl font-light text-gray-800">Mi Perfil</h2>
-                    <p className="text-gray-500 mt-1">Gestiona tu información personal{role === 'ADMIN' ? ' y la identidad del centro' : ''}.</p>
+                    <p className="text-gray-600 mt-1">Gestiona tu información personal{role === 'ADMIN' ? ' y la identidad del centro' : ''}.</p>
                 </div>
                 <div className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest ${role === 'ADMIN' ? 'bg-purple-50 text-purple-600' :
                     role === 'PSYCHOLOGIST' ? 'bg-primary/10 text-primary' : 'bg-sage/10 text-sage-dark'
                     }`}>
-                    Cuenta de {role}
+                    {role === "ADMIN" ? "Administración" : role === "PSYCHOLOGIST" ? "Profesional" : role === "PATIENT" ? "Paciente" : "Plataforma"}
                 </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
                 {/* Avatar Section */}
                 <div className="lg:col-span-1 space-y-6">
-                    <div className="bg-white p-8 rounded-[3rem] border border-gray-100 shadow-sm flex flex-col items-center gap-6 relative group">
+                    <div className="bg-white p-5 md:p-8 rounded-3xl border border-gray-100 shadow-sm flex flex-col items-center gap-6 relative group">
                         <input
                             ref={fileInputRef}
                             type="file"
@@ -166,7 +169,9 @@ export default function ProfilePage() {
                             className="hidden"
                             onChange={handleAvatarSelect}
                         />
-                        <div
+                        <button
+                            type="button"
+                            aria-label="Cambiar foto de perfil"
                             onClick={() => fileInputRef.current?.click()}
                             className="w-32 h-32 bg-gray-50 rounded-full flex items-center justify-center text-primary relative overflow-hidden ring-4 ring-primary/5 cursor-pointer"
                         >
@@ -184,34 +189,24 @@ export default function ProfilePage() {
                                     <Camera className="text-white" size={24} />
                                 )}
                             </div>
-                        </div>
+                        </button>
                         <div className="text-center">
                             <h3 className="font-bold text-gray-800">{formData.name}</h3>
-                            <p className="text-xs text-gray-400 mt-1">{session?.user?.email}</p>
+                            <p className="text-xs text-gray-600 mt-1">{session?.user?.email}</p>
                         </div>
                         <div className="w-full pt-6 border-t border-gray-50 flex gap-4 justify-center">
                             <div className="text-center">
-                                <p className="text-xs font-bold text-gray-400 uppercase">Estado</p>
-                                <p className="text-sm font-medium text-green-500">Activo</p>
+                                <p className="text-xs font-bold text-gray-600 uppercase">Estado</p>
+                                <p className="text-sm font-medium text-green-800">Activo</p>
                             </div>
                         </div>
                     </div>
 
-                    <div className="bg-[#1a2b3b] p-8 rounded-[2.5rem] text-white space-y-4 shadow-xl">
-                        <div className="flex items-center gap-3">
-                            <Shield size={20} className="text-primary" />
-                            <h4 className="font-medium">Seguridad</h4>
-                        </div>
-                        <div className="h-2 w-full bg-white/10 rounded-full overflow-hidden">
-                            <div className="h-full bg-primary w-3/4 rounded-full" />
-                        </div>
-                        <p className="text-[10px] text-white/40">Tu cuenta cumple con los estándares de seguridad de HealthSaaS.</p>
-                    </div>
                 </div>
 
                 {/* Settings Form */}
                 <div className="lg:col-span-2 space-y-8">
-                    <form onSubmit={handleSave} className="bg-white p-10 rounded-[3rem] border border-gray-100 shadow-sm space-y-8 pb-12">
+                    <form onSubmit={handleSave} className="bg-white p-5 md:p-8 rounded-3xl border border-gray-100 shadow-sm space-y-8 pb-12">
                         {/* Personal Info */}
                         <div className="space-y-6">
                             <div className="flex items-center gap-3 text-primary mb-2">
@@ -220,8 +215,9 @@ export default function ProfilePage() {
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold text-gray-400 uppercase">Nombre Completo</label>
+                                    <label className="text-xs font-bold text-gray-600 uppercase">Nombre Completo</label>
                                     <input
+                                        aria-label="Nombre Completo"
                                         type="text"
                                         value={formData.name}
                                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -229,17 +225,19 @@ export default function ProfilePage() {
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold text-gray-400 uppercase">Correo Electrónico</label>
+                                    <label className="text-xs font-bold text-gray-600 uppercase">Correo Electrónico</label>
                                     <input
+                                        aria-label="Correo Electrónico"
                                         type="email"
                                         value={formData.email}
                                         disabled
-                                        className="w-full px-5 py-4 bg-gray-100 border border-transparent rounded-2xl text-gray-400 cursor-not-allowed text-sm"
+                                        className="w-full px-5 py-4 bg-gray-100 border border-transparent rounded-2xl text-gray-600 cursor-not-allowed text-sm"
                                     />
                                 </div>
                                 <div className="space-y-2 md:col-span-2">
-                                    <label className="text-xs font-bold text-gray-400 uppercase">Teléfono</label>
+                                    <label className="text-xs font-bold text-gray-600 uppercase">Teléfono</label>
                                     <input
+                                        aria-label="Teléfono"
                                         type="tel"
                                         value={formData.phone}
                                         onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
@@ -259,9 +257,10 @@ export default function ProfilePage() {
                                 </div>
                                 <div className="space-y-6">
                                     <div>
-                                        <label className="text-xs font-bold text-gray-400 uppercase block mb-3">URL del Logo Profesional</label>
+                                        <label className="text-xs font-bold text-gray-600 uppercase block mb-3">URL del Logo Profesional</label>
                                         <div className="flex gap-4">
                                             <input
+                                        aria-label="URL del Logo Profesional"
                                                 type="text"
                                                 className="flex-1 bg-gray-50 border border-transparent rounded-2xl text-gray-900 px-5 py-4 focus:bg-white focus:border-primary/20 outline-none text-sm transition-all"
                                                 placeholder="https://ejemplo.com/logo.png"
@@ -272,34 +271,36 @@ export default function ProfilePage() {
                                                 {branding.logoUrl ? (
                                                     <img src={branding.logoUrl} alt="Logo" className="max-w-full max-h-full object-contain" />
                                                 ) : (
-                                                    <Upload size={20} className="text-gray-300" />
+                                                    <Upload size={20} className="text-gray-600" />
                                                 )}
                                             </div>
                                         </div>
                                     </div>
                                     <div className="grid grid-cols-2 gap-4">
                                         <div>
-                                            <label className="text-xs font-bold text-gray-400 uppercase block mb-3">Color Primario</label>
+                                            <label className="text-xs font-bold text-gray-600 uppercase block mb-3">Color Primario</label>
                                             <div className="flex items-center gap-3 bg-gray-50 p-2 rounded-2xl">
                                                 <input
+                                        aria-label="Color Primario"
                                                     type="color"
                                                     className="w-10 h-10 rounded-xl cursor-pointer border-none bg-transparent"
                                                     value={branding.primaryColor}
                                                     onChange={(e) => setBranding({ ...branding, primaryColor: e.target.value })}
                                                 />
-                                                <span className="text-xs font-mono font-bold text-gray-500 uppercase">{branding.primaryColor}</span>
+                                                <span className="text-xs font-mono font-bold text-gray-600 uppercase">{branding.primaryColor}</span>
                                             </div>
                                         </div>
                                         <div>
-                                            <label className="text-xs font-bold text-gray-400 uppercase block mb-3">Color Secundario</label>
+                                            <label className="text-xs font-bold text-gray-600 uppercase block mb-3">Color Secundario</label>
                                             <div className="flex items-center gap-3 bg-gray-50 p-2 rounded-2xl">
                                                 <input
+                                        aria-label="Color Secundario"
                                                     type="color"
                                                     className="w-10 h-10 rounded-xl cursor-pointer border-none bg-transparent"
                                                     value={branding.secondaryColor}
                                                     onChange={(e) => setBranding({ ...branding, secondaryColor: e.target.value })}
                                                 />
-                                                <span className="text-xs font-mono font-bold text-gray-500 uppercase">{branding.secondaryColor}</span>
+                                                <span className="text-xs font-mono font-bold text-gray-600 uppercase">{branding.secondaryColor}</span>
                                             </div>
                                         </div>
                                     </div>
@@ -309,7 +310,7 @@ export default function ProfilePage() {
 
                         <div className="pt-8 border-t border-gray-50 flex justify-end items-center gap-6">
                             {success && (
-                                <div className="flex items-center gap-2 text-green-600 text-sm font-bold animate-in fade-in slide-in-from-right-2">
+                                <div className="flex items-center gap-2 text-green-800 text-sm font-bold animate-in fade-in slide-in-from-right-2">
                                     <CheckCircle2 size={18} /> Cambios guardados
                                 </div>
                             )}
@@ -322,6 +323,7 @@ export default function ProfilePage() {
                                 {isSaving ? "Guardando..." : "Guardar Cambios"}
                             </button>
                         </div>
+                        <p className="text-sm text-gray-700"><Link href="/privacy" className="font-semibold text-primary underline">Privacidad y mis datos</Link></p>
                     </form>
                 </div>
             </div>

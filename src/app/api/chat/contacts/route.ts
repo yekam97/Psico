@@ -3,11 +3,25 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth-options";
 import prisma from "@/lib/prisma";
 
+/** A un paciente sin cuenta se le escribe por medio de su acudiente. */
+async function throughGuardians(people: any[]) {
+    const kids = people.filter((p) => p.guardianId);
+    if (!kids.length) return people;
+    const guardians = await prisma.user.findMany({ where: { id: { in: kids.map((k) => k.guardianId) } }, select: { id: true, name: true, email: true, role: true } });
+    const list = people.filter((p) => !p.guardianId);
+    for (const g of guardians) {
+        const of = kids.filter((k) => k.guardianId === g.id).map((k) => k.name).join(", ");
+        const at = list.findIndex((p) => p.id === g.id), entry = { ...g, name: `${g.name} (acudiente de ${of})` };
+        if (at >= 0) list[at] = entry; else list.push(entry);
+    }
+    return list;
+}
+
 export async function GET() {
     const session = await getServerSession(authOptions);
 
     if (!session) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
     }
 
     const { role, companyId, profileId, id: userId } = session.user as any;
@@ -38,9 +52,9 @@ export async function GET() {
                     companyId,
                     id: { not: userId }
                 },
-                select: { id: true, name: true, email: true, role: true }
+                select: { id: true, name: true, email: true, role: true, guardianId: true }
             });
-            contacts = users;
+            contacts = await throughGuardians(users);
         } else if (role === "PSYCHOLOGIST") {
             // Psychologists see their patients and all admins
             const admins = await prisma.user.findMany({
@@ -53,14 +67,13 @@ export async function GET() {
                 include: {
                     patient: {
                         include: {
-                            user: { select: { id: true, name: true, email: true, role: true } }
+                            user: { select: { id: true, name: true, email: true, role: true, guardianId: true } }
                         }
                     }
                 }
             });
 
-            const patients = assignments.map((a: any) => a.patient.user);
-            contacts = [...admins, ...patients];
+            contacts = [...admins, ...await throughGuardians(assignments.map((a: any) => a.patient.user))];
         } else if (role === "PATIENT") {
             // Patients see their psychologists and all admins
             const admins = await prisma.user.findMany({
@@ -91,6 +104,6 @@ export async function GET() {
         return NextResponse.json(contactsWithUnread);
     } catch (error) {
         console.error("Error fetching chat contacts:", error);
-        return NextResponse.json({ error: "Error fetching contacts" }, { status: 500 });
+        return NextResponse.json({ error: "No se pudo cargar la información. Inténtalo de nuevo." }, { status: 500 });
     }
 }

@@ -321,3 +321,12 @@ Datos para login:
 - `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE` (y `WHATSAPP_TEMPLATE_LANG`, por defecto `es`): recordatorios por WhatsApp. La plantilla lleva tres variables: paciente, profesional y fecha.
 - `CRON_SECRET`: solo Vercel puede ejecutar la tarea diaria (`/api/cron/reminders`).
 - Al publicar en producción, `scripts/sync-db.mjs` aplica `prisma/schema.prisma` a la base. Si un cambio borrara datos, se detiene y la publicación falla.
+
+## Reglas que no se deben romper
+
+- **Horas:** el servidor corre en UTC. Usa siempre `src/lib/timezone.ts` (`clinicToday`, `clinicDayBounds`, `longClinicDate`); nunca `startOfDay` ni `format` de date-fns en una ruta.
+- **Citas:** se crean y mueven solo con `src/lib/scheduling.ts`. Un candado por centro evita citas dobles y saldos negativos.
+- **Sesiones:** `auth-options.ts` confirma en cada consulta que la cuenta conserva el acceso.
+- **Historia clínica:** las notas se anulan con motivo o se aclaran; no se borran.
+- **Alergias:** con alergias registradas, el servidor no emite una fórmula sin `allergiesChecked`.
+- **Pacientes sin correo:** `User.guardianId` apunta a la cuenta que maneja sus citas y recibe sus mensajes (`inboxOf`).

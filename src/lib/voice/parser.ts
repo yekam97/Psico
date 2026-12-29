@@ -33,15 +33,36 @@ export function nums(s: string) { // "treinta y seis" -> 36, "ciento treinta" ->
   }
   return o.join(' ');
 }
-const COND: [string, RegExp][] = [['caries',/\bcaries\b|\bcariad[oa]\b/],['resina',/\bresinas?\b|\bobturaci/],['amalgama',/\bamalgamas?\b/],['sellante',/\bsellantes?\b/],['corona',/\bcoronas?\b/],['endodoncia',/\bendodoncias?\b|\bconductos?\b/],['implante',/\bimplantes?\b/],['fractura',/\bfracturas?\b|\bfracturad[oa]\b/],['ausente',/\bausentes?\b|\bfalta\b|\bextraid[oa]\b/],['extracción',/\bextraccion(es)?\b|\bextraer\b/],['sano',/\bsan[oa]s?\b/]];
+const COND: [string, RegExp][] = [['caries',/\bcaries\b|\bcariad[oa]\b/],['resina',/\bresinas?\b|\bobturaci/],['amalgama',/\bamalgamas?\b/],['sellante',/\bsellantes?\b/],['corona',/\bcoronas?\b/],['endodoncia',/\bendodoncias?\b|\bconductos?\b/],['implante',/\bimplantes?\b/],['fractura',/\bfracturas?\b|\bfracturad[oa]\b/],['ausente',/\bausentes?\b|\bfalta\b|\bextraid[oa]\b/],['extracción',/\bextraccion(es)?\b|\bextraer\b|\bsacar(lo|la)?\b|\bexodoncias?\b/],['bracket caído',/\bbrackets?\b.*\b(despegad|caid|suelt|perdid)|\b(despego|cayo|solto)\b.*\bbrackets?\b/],['bracket',/\bbrackets?\b(?!.*\b(despegad|caid|suelt|perdid))(?<!\b(?:despego|cayo|solto)\b.*)/],['banda',/\bbandas?\b/],['sano',/\bsan[oa]s?\b/]];
 const SURF: [Surface, RegExp][] = [['O',/\boclusal(es)?\b|\bincisal(es)?\b/],['M',/\bmesial(es)?\b/],['D',/\bdistal(es)?\b/],['V',/\bvestibular(es)?\b|\bbucal\b/],['L',/\bpalatin[oa]s?\b|\blingual(es)?\b/]];
 export const SCALES = ['animo','ansiedad','sueno','energia','apoyo'];
 const ZONES: Record<string, number> = {cabeza:0,cuello:0,pecho:0,abdomen:0,estomago:0,espalda:0,hombro:1,codo:1,mano:1,muneca:1,cadera:1,rodilla:1,tobillo:1,pie:1};
 const teeth = (s: string) => { const g: number[]=[];let bad: number|null=null;s=s.replace(/\b([1-4]) ([1-8])\b(?! ?\d)/g,'$1$2');for(const m of s.matchAll(/\b(\d{1,2})\b/g)){const n=+m[1];(n>10&&n<49&&n%10>0&&n%10<9)?g.push(n):bad=n}return{g,bad}};
 const has = <T,>(l: [T, RegExp][], s: string): T[] => l.filter(x=>x[1].test(s)).map(x=>x[0]);
 const cap = (s: string) => s.replace(/(^|\s)\S/g,c=>c.toUpperCase());
+/** Deja cualquier forma de dictar una refracción como "ojo derecho esfera -1.00 cilindro -0.75 eje 180". */
+function optical(s: string): string {
+  const signedNum='(?:menos |mas |-|\\+) ?\\d+(?:(?:[.,]| punto | coma | con | )(?:00|25|50|75|5)\\b)?';
+  return s.replace(/\bod\b/g,'ojo derecho').replace(/\bo[is]\b/g,'ojo izquierdo').replace(/\besf\b/g,'esfera').replace(/\bcil\b/g,'cilindro').replace(/\bav\b/g,'agudeza')
+    .replace(/\bagudeza(?: visual)?(?: del?| en)?(?: el)? ojo (derecho|izquierdo)(?: es| de)?\b/g,'ojo $1 agudeza')
+    .replace(new RegExp('(ojo (?:derecho|izquierdo),?) ('+signedNum+')','g'),'$1 esfera $2')
+    .replace(new RegExp('(esfera '+signedNum+') ('+signedNum+')','g'),'$1 cilindro $2')
+    .replace(/(cilindro (?:menos |mas |-|\+)? ?[\d.,]+(?: \d+)?) (?:x|por|a) ?(\d{1,3})\b/g,'$1 eje $2')
+    .replace(/(ojo (?:derecho|izquierdo),?)(?: esta| es)? (?:neutro|plano)\b/g,'$1 esfera 0');
+}
+/** Signos vitales con su rango posible: un número fuera de rango casi siempre se oyó mal. */
+const VITALS: { n: string; re: RegExp; min: number; max: number; unit: string }[] = [
+  {n:'Pulso',re:/\b(?:pulso|frecuencia cardiaca|latidos)\b/,min:20,max:250,unit:''},
+  {n:'Respiración',re:/\b(?:frecuencia respiratoria|respiraciones|respiracion)\b/,min:4,max:90,unit:' por minuto'},
+  {n:'Saturación',re:/\b(?:saturacion|satura|oxigeno|spo2)\b/,min:40,max:100,unit:' %'},
+  {n:'Temperatura',re:/\btemperatura\b/,min:30,max:44,unit:' °C'},
+  {n:'Peso',re:/\b(?:peso|pesa)\b/,min:.4,max:400,unit:' kg'},
+  {n:'Talla',re:/\b(?:talla|estatura|mide)\b/,min:20,max:250,unit:' cm'},
+];
+export const VITAL_NAMES=['Tensión',...VITALS.map(v=>v.n)];
+const decimal=(p: string)=>{const m=p.match(/(\d+)(?:(?:[.,]| punto | coma | con )(\d{1,2})\b|(?: kilos?| kilogramos?| grados?| kg)? y (medio|media)\b)?/);return m?parseFloat(m[1]+(m[3]?'.5':m[2]?'.'+m[2]:'')):undefined};
 export function parse(raw: string, area: Area): { out: Finding[]; cmd?: Command; err: string[] } {
-  const out: Finding[]=[],err: string[]=[],s=nums(plain(raw));
+  const out: Finding[]=[],err: string[]=[],s=area==='opto'?optical(nums(plain(raw))):nums(plain(raw));
   if(/^(guardar|guarda|confirmar|confirma|confirmo)\b/.test(s))return{out,cmd:{k:'save'},err};
   if(/^(deshacer|deshaz|borra eso|corrige)\b/.test(s))return{out,cmd:{k:'undo'},err};
   let m: RegExpMatchArray | null;
@@ -65,7 +86,7 @@ export function parse(raw: string, area: Area): { out: Finding[]; cmd?: Command;
   }else if(area==='psico'){
     if(m=raw.match(/^\s*nota[:,]?\s+(.+)/i))out.push({k:'note',x:m[1]});
     else if(m=raw.match(/^\s*tarea[:,]?\s+(.+)/i))out.push({k:'task',x:m[1]});
-    else for(const n of SCALES){if(m=s.match(new RegExp('\\b'+n+'\\b(?: (?:en|a|de|esta|subio|bajo|sigue|nivel))* (\\d+)\\b'))){+m[1]<=10?out.push({k:'scale',n,v:+m[1]}):err.push('La escala va de 0 a 10.')}}
+    else for(const n of SCALES){if(m=s.match(new RegExp('\\b'+n+'\\b(?:(?!\\b(?:'+SCALES.join('|')+')\\b)\\D){0,30}?(?:\\bde \\d+ a )?(?<!\\d)(\\d+)\\b(?! (?:dias?|semanas?|meses|horas|anos|veces)\\b)'))){+m[1]<=10?out.push({k:'scale',n,v:+m[1]}):err.push('La escala va de 0 a 10.')}}
   }else if(area==='opto'){
     let eye: 'od'|'os'|null=null;
     for(const p of s.split(/(?=\bojo (?:derecho|izquierdo)\b)/)){
@@ -80,15 +101,20 @@ export function parse(raw: string, area: Area): { out: Finding[]; cmd?: Command;
       out.push(e);
     }
   }else if(area==='med'){
-    for(const p of s.split(/,(?!\d)/)){
+    for(const p of s.replace(/\buno? metro\b/g,'1 metro').split(/,(?!\d)/)){
       if(m=p.match(/\b(?:tension|presion)\b\D*(\d{2,3})\D+(\d{2,3})/)){+m[1]>+m[2]?out.push({k:'vital',n:'Tensión',v:m[1]+'/'+m[2]}):err.push('La sistólica debe ser mayor que la diastólica. Repítela.')}
-      else if(m=p.match(/\bpulso\b\D*(\d{2,3})/))out.push({k:'vital',n:'Pulso',v:m[1]});
-      else if(m=p.match(/\btemperatura\b\D*(\d{2})(?:[.,]| punto | coma | con | )?(\d)?/))out.push({k:'vital',n:'Temperatura',v:m[1]+(m[2]?','+m[2]:'')+' °C'});
+      else if(VITALS.some(v=>v.re.test(p))){
+        const V=VITALS.find(v=>v.re.test(p))!;let x=decimal(p.slice(p.search(V.re)));
+        if(x===undefined){err.push(`¿Cuánto? No oí el número de ${V.n.toLowerCase()}.`);continue}
+        if(V.n==='Talla'&&(x<3||/\bmetros?\b/.test(p)&&x<3)){const c=p.match(/\b([12]) (?:metros? )?(?:con )?(\d{2})\b/);x=Math.round((c&&x%1===0?+c[1]+ +c[2]/100:x)*100)}
+        if(V.n==='Peso'&&/\blibras?\b/.test(p)){err.push('Dime el peso en kilos.');continue}
+        if(x<V.min||x>V.max){err.push(`${V.n} ${String(x).replace('.',',')} está fuera de rango. Repítelo.`);continue}
+        out.push({k:'vital',n:V.n,v:String(x).replace('.',',')+V.unit})}
       else if(/\balergi/.test(p)){const x=p.replace(/.*\balergi\w*\b( a la| al| a)?/,'').trim();/\b(sin|no tiene|niega)\b/.test(p)?out.push({k:'allergy',x:'Niega alergias'}):x?out.push({k:'allergy',x:'Alergia a '+x}):err.push('¿Alergia a qué?')}
       else{const z=Object.keys(ZONES).find(z=>new RegExp('\\b'+z+'\\b').test(p));if(!z)continue;
         if(/\b(sin|no tiene|niega)\b/.test(p)){err.push(`Entendí que NO hay dolor en ${z}. No marqué nada.`);continue}
         const d=/\bderech/.test(p)?'D':/\bizquierd/.test(p)?'I':'';if(ZONES[z]&&!d){err.push(`¿${cap(z)} derecha o izquierda?`);continue}
-        const q=p.match(/\b(\d{1,2})\b/);if(q&&+q[1]>10){err.push('El dolor va de 0 a 10.');continue}
+        const q=p.match(/\b(\d{1,2})\b(?! (?:dias?|semanas?|mes(?:es)?|horas?|anos?|veces|minutos?)\b)/);if(q&&+q[1]>10){err.push('El dolor va de 0 a 10.');continue}
         out.push({k:'pain',z:z==='estomago'?'abdomen':z,d:ZONES[z]?d:'',v:q?+q[1]:null})}
     }
   }
@@ -146,7 +172,7 @@ export function decodeNote(content: string, area: "psico" | "med"): Finding[] {
             for (const n of SCALES) if ((m = line.match(new RegExp(`^${SCALE_LABELS[n]}: (\\d+) de 10$`)))) return [{ k: "scale", n, v: Number(m[1]) }] as Finding[];
             return [];
         }
-        if ((m = line.match(/^(Tensión|Pulso|Temperatura): (.+)$/))) return [{ k: "vital", n: m[1], v: m[2] }] as Finding[];
+        if ((m = line.match(new RegExp(`^(${VITAL_NAMES.join('|')}): (.+)$`)))) return [{ k: "vital", n: m[1], v: m[2] }] as Finding[];
         if (/^(Alergia a |Niega alergias$)/.test(line)) return [{ k: "allergy", x: line }] as Finding[];
         if (/^Dolor en /.test(line)) return parse(line.replace(": ", " "), "med").out.filter((f) => f.k === "pain");
         return [];

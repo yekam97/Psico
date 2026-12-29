@@ -1,301 +1,106 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import {
-    Calendar,
-    Clock,
-    User,
-    CheckCircle2,
-    XCircle,
-    ChevronRight,
-    Lightbulb,
-    Loader2,
-    Video,
-    MapPin,
-    CalendarDays,
-    X
-} from "lucide-react";
+import { useState } from "react";
+import Link from "next/link";
 import axios from "axios";
-import { format } from "date-fns";
-import { es } from "date-fns/locale";
 import { toast } from "sonner";
+import { Video } from "lucide-react";
+import WeekView from "@/components/agenda/WeekView";
+import { CARD, errorText, FIELD, LABEL, Loading, PRIMARY, SECONDARY, useApi } from "@/components/patient-file/shared";
+import { dayName, time12 } from "@/lib/voice/agenda";
+import { clinicToday, formatClinicTime } from "@/lib/timezone";
+import { knownAllergies } from "@/lib/people";
 
-const WELLBEING_TIPS = [
-    "La autocompasión es el primer paso hacia la sanación. Trátate con la misma amabilidad que tratarías a un buen amigo.",
-    "Un pequeño progreso cada día suma grandes resultados. No subestimes el poder de la constancia.",
-    "Practica la respiración consciente durante 5 minutos hoy. Tu mente lo agradecerá.",
-    "El descanso no es un premio, es una necesidad biológica y emocional. Permítete desconectar.",
-    "Validar tus emociones es más importante que intentar 'arreglarlas' de inmediato."
-];
+interface Appt {
+    id: string; patientId: string; startTime: string; endTime: string; status: string; type: string; meetingLink: string | null; confirmedAt: string | null; notes: string | null;
+    patient: { allergies: string | null; therapyInventory: { remaining: number } | null; user: { name: string | null } };
+}
+interface Data { today: string; daily: Appt[]; upcoming: Appt[]; unclosed: number; hasSchedule: boolean }
+const STATUS: Record<string, string> = { COMPLETED: "Completada", CANCELLED: "Cancelada", NOSHOW: "No asistió" };
+const hour = (d: string) => time12(formatClinicTime(new Date(d)));
 
-export default function PsychologistDashboard() {
-    const [data, setData] = useState<any>(null);
-    const [loading, setLoading] = useState(true);
-    const [tipOfDay, setTipOfDay] = useState("");
-    const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
-    const [cancellingId, setCancellingId] = useState<string | null>(null);
-    const [cancelReason, setCancelReason] = useState("");
-
-    useEffect(() => {
-        fetchDashboardData();
-        setTipOfDay(WELLBEING_TIPS[Math.floor(Math.random() * WELLBEING_TIPS.length)]);
-    }, []);
-
-    const fetchDashboardData = async () => {
+function Card({ a, onDone }: { a: Appt; onDone: () => void }) {
+    const [busy, setBusy] = useState(false);
+    const [cancelling, setCancelling] = useState(false);
+    const [reason, setReason] = useState("");
+    const allergies = knownAllergies(a.patient.allergies), arrived = a.notes?.match(/\[Llegada (\d{2}:\d{2})\]/)?.[1];
+    const set = async (status: string, ok: string, undo = false) => {
+        setBusy(true);
         try {
-            const response = await axios.get("/api/psychologist/appointments");
-            setData(response.data);
-        } catch (error) {
-            console.error("Error fetching dashboard data:", error);
-            toast.error("Error al cargar la agenda");
-        } finally {
-            setLoading(false);
-        }
+            await axios.patch("/api/appointments/status", { id: a.id, status, cancellationReason: reason });
+            toast.success(ok, undo ? { action: { label: "Deshacer", onClick: () => set("SCHEDULED", "La cita volvió a estar programada") }, duration: 8000 } : undefined);
+            setCancelling(false); onDone();
+        } catch (e) { toast.error(errorText(e)); }
+        setBusy(false);
     };
-
-    const handleStatusUpdate = async (id: string, status: string, reason?: string) => {
-        const promise = axios.patch("/api/appointments/status", {
-            id,
-            status,
-            cancellationReason: reason
-        });
-
-        toast.promise(promise, {
-            loading: 'Actualizando cita...',
-            success: () => {
-                fetchDashboardData();
-                return status === 'COMPLETED' ? 'Sesión marcada como completada' : 'Cita cancelada y sesión devuelta al saldo';
-            },
-            error: (err) => err.response?.data?.error || "Error al actualizar la cita"
-        });
-    };
-
-    const closeCancelModal = () => {
-        setCancellingId(null);
-        setCancelReason("");
-    };
-
-    const handleCancelSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!cancellingId || !cancelReason.trim()) return;
-
-        const id = cancellingId;
-        const reason = cancelReason.trim();
-        setUpdatingStatus(id);
-        closeCancelModal();
-
-        try {
-            await handleStatusUpdate(id, 'CANCELLED', reason);
-        } finally {
-            setUpdatingStatus(null);
-        }
-    };
-
-    const cancellingAppointment = data?.daily?.find((a: any) => a.id === cancellingId);
-
-    if (loading) {
-        return (
-            <div className="flex justify-center items-center py-40">
-                <Loader2 className="animate-spin text-primary" size={40} />
-            </div>
-        );
-    }
-
     return (
-        <div className="max-w-7xl animate-in fade-in duration-500 pb-20">
-            {/* Header & Tip */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
-                <div className="md:col-span-2">
-                    <h2 className="text-4xl font-light text-gray-800">Hola, {format(new Date(), "EEEE d 'de' MMMM", { locale: es })}</h2>
-                    <p className="text-gray-500 mt-2 text-lg">Tienes {data?.daily?.length || 0} sesiones programadas para hoy.</p>
-                </div>
-                <div className="bg-secondary/10 p-8 rounded-[2.5rem] relative overflow-hidden group border border-secondary/20">
-                    <div className="absolute top-4 right-4 text-secondary opacity-20">
-                        <Lightbulb size={40} />
-                    </div>
-                    <h4 className="text-xs font-bold text-secondary uppercase tracking-widest mb-3">Tip de Bienestar</h4>
-                    <p className="text-gray-700 text-sm italic font-medium leading-relaxed">"{tipOfDay}"</p>
+        <article className={CARD}>
+            <div className="flex gap-4">
+                <p className="w-24 shrink-0 font-semibold text-gray-900">{hour(a.startTime)}<span className="block text-sm font-normal text-gray-600">a {hour(a.endTime)}</span></p>
+                <div className="min-w-0">
+                    <h4 className="text-lg font-semibold break-words"><Link href={`/dashboard/psychologist/patients/${a.patientId}`} className="text-primary underline underline-offset-4">{a.patient.user.name || "Sin nombre"}</Link></h4>
+                    <p className="text-sm text-gray-700">{[a.type === "VIRTUAL" ? "Virtual" : "Presencial", a.status === "SCHEDULED" && (arrived ? `En sala desde las ${time12(arrived)}` : a.confirmedAt ? "Confirmó" : null)].filter(Boolean).join(", ")}</p>
+                    {allergies && <p className="mt-1 text-sm font-semibold text-red-800">Alergias: {allergies}</p>}
                 </div>
             </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
-                {/* Daily Agenda */}
-                <div className="lg:col-span-2 space-y-8">
-                    <div className="flex items-center gap-3 mb-6">
-                        <div className="p-3 bg-primary/10 rounded-2xl text-primary">
-                            <CalendarDays size={24} />
-                        </div>
-                        <h3 className="text-2xl font-light text-gray-800">Agenda de Hoy</h3>
-                    </div>
-
-                    {data?.daily?.length === 0 ? (
-                        <div className="bg-white p-12 rounded-[3rem] border border-gray-100 text-center">
-                            <Calendar className="mx-auto text-gray-200 mb-4" size={48} />
-                            <p className="text-gray-400">No tienes citas programadas para hoy.</p>
-                        </div>
-                    ) : (
-                        <div className="space-y-4">
-                            {data?.daily?.map((appt: any) => (
-                                <div key={appt.id} className="bg-white p-6 md:p-8 rounded-[2.5rem] border border-gray-100 shadow-sm hover:shadow-md transition-all group">
-                                    <div className="flex flex-col md:flex-row justify-between gap-6">
-                                        <div className="flex gap-6">
-                                            <div className="flex flex-col items-center justify-center min-w-[70px] bg-gray-50 rounded-2xl p-3 h-fit">
-                                                <span className="text-xs font-bold text-gray-400 uppercase">{format(new Date(appt.startTime), 'HH:mm')}</span>
-                                                <div className="w-1 h-8 bg-primary/20 rounded-full my-1"></div>
-                                                <span className="text-xs font-bold text-gray-400 uppercase">{format(new Date(appt.endTime), 'HH:mm')}</span>
-                                            </div>
-                                            <div>
-                                                <div className="flex items-center gap-2 mb-1">
-                                                    <h4 className="text-xl font-bold text-gray-800">{appt.patient.user.name}</h4>
-                                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${appt.type === 'VIRTUAL' ? 'bg-blue-50 text-blue-500' : 'bg-purple-50 text-purple-500'
-                                                        }`}>
-                                                        {appt.type === 'VIRTUAL' ? <Video size={10} className="inline mr-1" /> : <MapPin size={10} className="inline mr-1" />}
-                                                        {appt.type}
-                                                    </span>
-                                                </div>
-                                                <p className="text-gray-400 text-sm mb-2">{appt.patient.user.email}</p>
-                                                {appt.type === 'VIRTUAL' && appt.meetingLink && (
-                                                    <a
-                                                        href={appt.meetingLink}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="inline-flex items-center gap-1.5 text-xs font-bold text-primary bg-primary/10 px-3 py-1.5 rounded-lg hover:bg-primary hover:text-white transition-colors mb-2"
-                                                    >
-                                                        <Video size={12} />
-                                                        Unirse a Google Meet
-                                                    </a>
-                                                )}
-                                                <div className="flex items-center gap-4">
-                                                    <div className="flex items-center gap-1 text-[10px] font-bold text-gray-400 uppercase bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-100">
-                                                        Saldo: <span className="text-primary">{appt.patient.therapyInventory?.remaining || 0} sesiones</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div className="flex items-center gap-3">
-                                            {appt.status === 'SCHEDULED' ? (
-                                                <>
-                                                    <button
-                                                        disabled={updatingStatus === appt.id}
-                                                        onClick={() => handleStatusUpdate(appt.id, 'COMPLETED')}
-                                                        className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-green-500 text-white px-6 py-4 rounded-2xl font-bold hover:bg-green-600 transition-all shadow-lg shadow-green-200"
-                                                    >
-                                                        {updatingStatus === appt.id ? <Loader2 className="animate-spin" size={18} /> : <CheckCircle2 size={18} />}
-                                                        Finalizar
-                                                    </button>
-                                                    <button
-                                                        disabled={updatingStatus === appt.id}
-                                                        onClick={() => {
-                                                            setCancelReason("");
-                                                            setCancellingId(appt.id);
-                                                        }}
-                                                        className="p-4 rounded-2xl bg-red-50 text-red-400 hover:bg-red-400 hover:text-white transition-all border border-red-100"
-                                                    >
-                                                        <XCircle size={22} />
-                                                    </button>
-                                                </>
-                                            ) : (
-                                                <span className={`px-6 py-3 rounded-2xl text-xs font-bold uppercase tracking-widest ${appt.status === 'COMPLETED' ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-400'
-                                                    }`}>
-                                                    {appt.status}
-                                                </span>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
+            {a.status === "SCHEDULED" ? (
+                <div className="flex flex-wrap gap-2">
+                    {a.type === "VIRTUAL" && a.meetingLink && <a href={a.meetingLink} target="_blank" rel="noopener noreferrer" className={SECONDARY}><Video size={16} />Entrar a Google Meet</a>}
+                    <button type="button" disabled={busy} onClick={() => set("COMPLETED", "Cita completada", true)} className={PRIMARY}>Finalizar</button>
+                    <button type="button" disabled={busy} onClick={() => set("NOSHOW", "Marcada como «no asistió»", true)} className={SECONDARY}>No asistió</button>
+                    <button type="button" aria-expanded={cancelling} disabled={busy} onClick={() => setCancelling(!cancelling)} className={SECONDARY}>Cancelar cita</button>
                 </div>
+            ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-4 py-2 rounded-xl bg-gray-100 text-sm font-semibold text-gray-800">{STATUS[a.status] ?? a.status}</span>
+                    {a.status !== "CANCELLED" && <button type="button" disabled={busy} onClick={() => set("SCHEDULED", "La cita volvió a estar programada")} className={SECONDARY}>Deshacer</button>}
+                </div>
+            )}
+            {cancelling && (
+                <form className="space-y-3 border-t border-gray-200 pt-4" onSubmit={(e) => { e.preventDefault(); set("CANCELLED", "Cita cancelada. La sesión volvió al saldo del paciente."); }}>
+                    <label className={LABEL}>Motivo, lo verá el paciente<textarea required autoFocus rows={2} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} className={FIELD} /></label>
+                    <button type="submit" disabled={busy || !reason.trim()} className="min-h-11 px-5 rounded-xl bg-red-700 text-white font-semibold disabled:opacity-60">Confirmar cancelación</button>
+                </form>
+            )}
+        </article>
+    );
+}
 
-                {/* Upcoming / Side Section */}
-                <div className="space-y-8">
-                    <div className="flex items-center gap-3 mb-6">
-                        <div className="p-3 bg-secondary/10 rounded-2xl text-secondary">
-                            <Clock size={24} />
-                        </div>
-                        <h3 className="text-2xl font-light text-gray-800">Próximas Sesiones</h3>
-                    </div>
-
-                    <div className="bg-white p-8 rounded-[2.5rem] border border-gray-100 shadow-sm divide-y divide-gray-50">
-                        {data?.upcoming?.length === 0 ? (
-                            <p className="text-gray-400 text-center py-4">Sin sesiones próximas.</p>
-                        ) : (
-                            data?.upcoming?.map((appt: any) => (
-                                <div key={appt.id} className="py-6 first:pt-0 last:pb-0 group">
-                                    <div className="flex items-start gap-4">
-                                        <div className="min-w-[50px] text-center">
-                                            <p className="text-[10px] font-bold uppercase text-gray-400 mb-1">{format(new Date(appt.startTime), 'MMM', { locale: es })}</p>
-                                            <p className="text-2xl font-bold text-gray-800 leading-none">{format(new Date(appt.startTime), 'd')}</p>
-                                        </div>
-                                        <div className="flex-1">
-                                            <p className="font-bold text-gray-800 group-hover:text-primary transition-colors cursor-pointer flex justify-between items-center">
-                                                {appt.patient.user.name}
-                                                <ChevronRight size={14} className="text-gray-300 group-hover:translate-x-1 transition-transform" />
-                                            </p>
-                                            <div className="flex items-center gap-2 mt-1">
-                                                <span className="text-[10px] text-gray-400 font-medium">#{appt.type}</span>
-                                                <span className="text-[10px] text-primary font-bold">{format(new Date(appt.startTime), 'HH:mm')}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))
-                        )}
-                    </div>
+export default function ProfessionalHome() {
+    const [view, setView] = useState<"day" | "week">("day");
+    const { data, failed, reload } = useApi<Data>("/api/psychologist/appointments");
+    if (!data) return <Loading failed={failed} retry={reload} />;
+    const active = data.daily.filter((a) => a.status !== "CANCELLED").length;
+    return (
+        <div className="max-w-5xl space-y-6">
+            <div className="flex flex-wrap items-end gap-4">
+                <div className="grow">
+                    <h2 className="text-2xl md:text-3xl font-semibold text-gray-900 first-letter:uppercase">{dayName(data.today)}</h2>
+                    <p className="text-gray-700 mt-1">Tienes {active} {active === 1 ? "cita" : "citas"} hoy.</p>
+                </div>
+                <div role="group" aria-label="Vista" className="flex gap-2">
+                    <button type="button" aria-pressed={view === "day"} onClick={() => { setView("day"); reload(); }} className={view === "day" ? PRIMARY : SECONDARY}>Día</button>
+                    <button type="button" aria-pressed={view === "week"} onClick={() => setView("week")} className={view === "week" ? PRIMARY : SECONDARY}>Semana</button>
                 </div>
             </div>
-
-            {/* Cancel Modal */}
-            {cancellingId && cancellingAppointment && (
-                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-                    <div className="bg-white rounded-[3rem] w-full min-w-0 max-w-md overflow-hidden shadow-2xl animate-in zoom-in duration-300">
-                        <div className="p-8 border-b border-gray-100 flex justify-between items-center bg-red-50/30">
-                            <div>
-                                <h3 className="text-xl font-bold text-gray-800">Cancelar Cita</h3>
-                                <p className="text-xs text-gray-500">{cancellingAppointment.patient.user.name} · {format(new Date(cancellingAppointment.startTime), "d 'de' MMMM, HH:mm", { locale: es })}</p>
-                            </div>
-                            <button onClick={closeCancelModal} className="text-gray-400 hover:text-gray-600">
-                                <X size={24} />
-                            </button>
-                        </div>
-                        <form onSubmit={handleCancelSubmit} className="p-8 space-y-6">
-                            <div>
-                                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">Motivo de la Cancelación</label>
-                                <textarea
-                                    required
-                                    autoFocus
-                                    className="w-full bg-gray-50 border border-transparent rounded-2xl text-gray-900 px-6 py-4 focus:bg-white focus:border-primary/20 outline-none transition-all min-h-[120px] resize-none text-sm"
-                                    placeholder="Indique el motivo de la cancelación..."
-                                    value={cancelReason}
-                                    onChange={(e) => setCancelReason(e.target.value)}
-                                />
-                                <p className="text-[11px] text-gray-400 mt-2">El paciente verá este motivo en su agenda.</p>
-                            </div>
-
-                            <div className="flex gap-3 pt-2">
-                                <button
-                                    type="button"
-                                    onClick={closeCancelModal}
-                                    className="flex-1 bg-gray-50 text-gray-600 py-4 rounded-2xl font-bold hover:bg-gray-100 transition-all border border-gray-100"
-                                >
-                                    Volver
-                                </button>
-                                <button
-                                    disabled={!cancelReason.trim() || updatingStatus === cancellingId}
-                                    type="submit"
-                                    className="flex-1 bg-red-500 text-white py-4 rounded-2xl font-bold hover:bg-red-600 transition-all shadow-xl disabled:opacity-50 flex items-center justify-center gap-2"
-                                >
-                                    {updatingStatus === cancellingId && <Loader2 className="animate-spin" size={18} />}
-                                    Confirmar Cancelación
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
+            {!data.hasSchedule && <div className={`${CARD} !border-amber-500`}><p className="font-semibold">Pon tu horario para empezar a recibir citas</p><p className="text-sm">Sin él, los pacientes no ven horas libres.</p><Link href="/dashboard/psychologist/availability" className={PRIMARY}>Poner mi horario</Link></div>}
+            {data.unclosed > 0 && <p className={CARD}>{data.unclosed === 1 ? "Hay 1 cita de días anteriores" : `Hay ${data.unclosed} citas de días anteriores`} sin cerrar. Recepción puede marcarlas desde su agenda.</p>}
+            {view === "week" ? <WeekView /> : (
+                <>
+                    <section aria-label="Agenda de hoy" className="space-y-3">
+                        <h3 className="text-lg font-semibold text-gray-900">Agenda de hoy</h3>
+                        {data.daily.length ? data.daily.map((a) => <Card key={a.id} a={a} onDone={reload} />) : <p className={CARD}>No tienes citas hoy.</p>}
+                    </section>
+                    <section aria-label="Próximas citas" className="space-y-3">
+                        <h3 className="text-lg font-semibold text-gray-900">Próximas citas</h3>
+                        {data.upcoming.length ? (
+                            <ul className="rounded-3xl border border-gray-200 bg-white divide-y divide-gray-200">
+                                {data.upcoming.map((a) => <li key={a.id}><Link href={`/dashboard/psychologist/patients/${a.patientId}`} className="min-h-14 px-5 py-3 flex flex-wrap gap-x-4 text-gray-900"><span className="font-semibold">{a.patient.user.name}</span><span className="text-gray-700">{dayName(clinicToday(new Date(a.startTime)))}, {hour(a.startTime)}{a.type === "VIRTUAL" ? ", virtual" : ""}</span></Link></li>)}
+                            </ul>
+                        ) : <p className={CARD}>No tienes citas en los próximos 30 días.</p>}
+                    </section>
+                </>
             )}
         </div>
     );
 }
-

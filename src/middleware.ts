@@ -14,6 +14,9 @@ export default withAuth(
 
         const role = token?.role as string;
 
+        // Sesión de una cuenta a la que ya le quitaron el acceso
+        if (role === "REVOKED") return NextResponse.redirect(new URL("/login", req.url));
+
         // Role-based protection
         if (pathname.startsWith("/dashboard/super-admin") && role !== "SUPER_ADMIN") {
             return NextResponse.redirect(new URL("/dashboard", req.url));

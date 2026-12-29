@@ -73,6 +73,9 @@ model User {
   // always true regardless of plan; they must be able to log in to manage
   // anything.
   portalAccess     Boolean   @default(true)
+  // Paciente sin cuenta propia: el usuario (madre, padre, cuidador) que maneja
+  // sus citas y recibe sus avisos.
+  guardianId       String?
   companyId        String
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
@@ -101,6 +104,8 @@ model Profile {
   // Solo profesionales: registro profesional y firma (imagen PNG en data URL)
   license               String?
   signature             String?
+  // Duración de sus citas en minutos; null = 60
+  sessionMinutes        Int?
   images                ClinicalImage[]
   budgets               Budget[]
   payments              Payment[]
@@ -191,12 +196,31 @@ model Availability {
   psychologist   Profile @relation(fields: [psychologistId], references: [id])
 }
 
+// Días en que un profesional no atiende (vacaciones, permisos). Fechas
+// "YYYY-MM-DD" en hora de Colombia, ambas incluidas.
+model TimeOff {
+  id             String   @id @default(cuid())
+  companyId      String
+  psychologistId String
+  startDate      String
+  endDate        String
+  createdAt      DateTime @default(now())
+
+  @@index([psychologistId])
+}
+
 model ClinicalNote {
   id             String   @id @default(cuid())
   companyId      String
   patientId      String
   psychologistId String
   content        String
+  // Las notas no se borran: se anulan con motivo. `amendsId` marca una
+  // aclaración hecha sobre otra nota.
+  voidedAt       DateTime?
+  voidedBy       String?
+  voidReason     String?
+  amendsId       String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   company        Company  @relation(fields: [companyId], references: [id])

@@ -36,23 +36,23 @@ function EyeColumn({ label, prefix, form, setForm }: { label: string; prefix: "o
             <p className="text-xs font-bold text-primary uppercase tracking-wider">{label}</p>
             <div className="grid grid-cols-2 gap-3">
                 <div>
-                    <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">Esfera</label>
-                    <input type="text" placeholder="-1.25" value={form[field("Sphere")]} onChange={(e) => setForm({ ...form, [field("Sphere")]: e.target.value })}
+                    <label className="text-xs font-bold text-gray-600 uppercase block mb-1">Esfera</label>
+                    <input aria-label={`Esfera, ${label}`} type="text" placeholder="-1.25" value={form[field("Sphere")]} onChange={(e) => setForm({ ...form, [field("Sphere")]: e.target.value })}
                         className="w-full bg-white border border-gray-100 rounded-xl px-3 py-2 text-sm text-gray-900 outline-none focus:border-primary/40" />
                 </div>
                 <div>
-                    <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">Cilindro</label>
-                    <input type="text" placeholder="-0.50" value={form[field("Cylinder")]} onChange={(e) => setForm({ ...form, [field("Cylinder")]: e.target.value })}
+                    <label className="text-xs font-bold text-gray-600 uppercase block mb-1">Cilindro</label>
+                    <input aria-label={`Cilindro, ${label}`} type="text" placeholder="-0.50" value={form[field("Cylinder")]} onChange={(e) => setForm({ ...form, [field("Cylinder")]: e.target.value })}
                         className="w-full bg-white border border-gray-100 rounded-xl px-3 py-2 text-sm text-gray-900 outline-none focus:border-primary/40" />
                 </div>
                 <div>
-                    <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">Eje</label>
-                    <input type="text" placeholder="90°" value={form[field("Axis")]} onChange={(e) => setForm({ ...form, [field("Axis")]: e.target.value })}
+                    <label className="text-xs font-bold text-gray-600 uppercase block mb-1">Eje</label>
+                    <input aria-label={`Eje, ${label}`} type="text" placeholder="90°" value={form[field("Axis")]} onChange={(e) => setForm({ ...form, [field("Axis")]: e.target.value })}
                         className="w-full bg-white border border-gray-100 rounded-xl px-3 py-2 text-sm text-gray-900 outline-none focus:border-primary/40" />
                 </div>
                 <div>
-                    <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">Agudeza Visual</label>
-                    <input type="text" placeholder="20/20" value={form[field("VisualAcuity")]} onChange={(e) => setForm({ ...form, [field("VisualAcuity")]: e.target.value })}
+                    <label className="text-xs font-bold text-gray-600 uppercase block mb-1">Agudeza Visual</label>
+                    <input aria-label={`Agudeza Visual, ${label}`} type="text" placeholder="20/20" value={form[field("VisualAcuity")]} onChange={(e) => setForm({ ...form, [field("VisualAcuity")]: e.target.value })}
                         className="w-full bg-white border border-gray-100 rounded-xl px-3 py-2 text-sm text-gray-900 outline-none focus:border-primary/40" />
                 </div>
             </div>
@@ -85,7 +85,7 @@ export default function OptometryRecordPanel({ records, onAddRecord }: Optometry
                 </div>
                 <div>
                     <h3 className="text-xl font-bold text-gray-800">Registro de Optometría</h3>
-                    <p className="text-sm text-gray-500 mt-1">Fórmula de graduación de esta consulta, ojo derecho (OD) e izquierdo (OS).</p>
+                    <p className="text-sm text-gray-600 mt-1">Fórmula de graduación de esta consulta, ojo derecho (OD) e izquierdo (OS).</p>
                 </div>
             </div>
 
@@ -95,7 +95,7 @@ export default function OptometryRecordPanel({ records, onAddRecord }: Optometry
                     <EyeColumn label="Ojo Izquierdo (OS)" prefix="os" form={form} setForm={setForm} />
                 </div>
                 <div>
-                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">Notas adicionales</label>
+                    <label className="text-xs font-bold text-gray-600 uppercase tracking-wider block mb-2">Notas adicionales</label>
                     <textarea
                         value={form.notes}
                         onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -116,22 +116,22 @@ export default function OptometryRecordPanel({ records, onAddRecord }: Optometry
             </form>
 
             <div className="space-y-3">
-                <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Historial de consultas</h4>
+                <h4 className="text-xs font-bold text-gray-600 uppercase tracking-wider">Historial de consultas</h4>
                 {records.length === 0 ? (
-                    <p className="text-sm text-gray-400 italic py-4 text-center">Sin registros todavía.</p>
+                    <p className="text-sm text-gray-600 italic py-4 text-center">Sin registros todavía.</p>
                 ) : (
                     <div className="space-y-3">
                         {records.map((r) => (
                             <div key={r.id} className="p-5 bg-gray-50 rounded-2xl border border-gray-100 space-y-2">
                                 <div className="flex justify-between items-center">
-                                    <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">
+                                    <span className="text-xs font-bold text-gray-600 uppercase tracking-widest">
                                         {new Date(r.createdAt).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
                                     </span>
-                                    <span className="text-[10px] font-bold text-primary bg-primary/5 px-3 py-1 rounded-full uppercase">{r.doctor.user.name}</span>
+                                    <span className="text-xs font-bold text-primary bg-primary/5 px-3 py-1 rounded-full uppercase">{r.doctor.user.name}</span>
                                 </div>
                                 <div className="grid grid-cols-2 gap-4 text-sm text-gray-700">
-                                    <p><span className="text-gray-400">OD:</span> {[r.odSphere, r.odCylinder, r.odAxis].filter(Boolean).join(" / ") || "—"} {r.odVisualAcuity && `(AV ${r.odVisualAcuity})`}</p>
-                                    <p><span className="text-gray-400">OS:</span> {[r.osSphere, r.osCylinder, r.osAxis].filter(Boolean).join(" / ") || "—"} {r.osVisualAcuity && `(AV ${r.osVisualAcuity})`}</p>
+                                    <p><span className="text-gray-600">OD:</span> {[r.odSphere, r.odCylinder, r.odAxis].filter(Boolean).join(" / ") || "—"} {r.odVisualAcuity && `(AV ${r.odVisualAcuity})`}</p>
+                                    <p><span className="text-gray-600">OS:</span> {[r.osSphere, r.osCylinder, r.osAxis].filter(Boolean).join(" / ") || "—"} {r.osVisualAcuity && `(AV ${r.osVisualAcuity})`}</p>
                                 </div>
                                 {r.notes && <p className="text-sm text-gray-600 italic pt-1 border-t border-gray-100">{r.notes}</p>}
                             </div>

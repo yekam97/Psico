@@ -1,5 +1,6 @@
 "use client";
 
+import { getSession, signOut } from "next-auth/react";
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import axios from "axios";
@@ -24,6 +25,23 @@ const DEFAULT_BRANDING: BrandingConfig = {
     specialty: null,
     modules: null
 };
+
+// Errores que cualquier pantalla puede mostrar tal cual: sin red, o sesión que
+// venció o perdió el acceso (en ese caso se vuelve a la entrada).
+let leaving = false;
+axios.interceptors.response.use(undefined, async (error) => {
+    if (axios.isAxiosError(error) && !error.response && error.code !== "ERR_CANCELED") {
+        Object.assign(error, { response: { status: 0, data: { error: "No hay conexión a internet. Revisa tu señal e inténtalo de nuevo." } } });
+    } else if (error.response?.status === 401 && !leaving && window.location.pathname.startsWith("/dashboard")) {
+        const session = await getSession().catch(() => undefined);
+        if (session === null || (session?.user as { revoked?: boolean } | undefined)?.revoked) {
+            leaving = true;
+            error.response.data = { error: "Tu sesión terminó. Entra de nuevo." };
+            await signOut({ callbackUrl: "/login?sesion=terminada" });
+        }
+    }
+    return Promise.reject(error);
+});
 
 const BrandingContext = createContext<{
     branding: BrandingConfig;
@@ -74,14 +92,14 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
 
     // Apply CSS variables to :root on every branding change
     useEffect(() => {
-        const root = document.documentElement;
-        root.style.setProperty("--color-primary", branding.primaryColor);
+        const root = document.documentElement, primary = readable(branding.primaryColor);
+        root.style.setProperty("--color-primary", primary);
         root.style.setProperty("--color-secondary", branding.secondaryColor);
         root.style.setProperty("--color-tertiary", branding.tertiaryColor);
 
         // Compute light/dark shades automatically (+15% lightness, -15% lightness)
-        root.style.setProperty("--color-primary-light", lighten(branding.primaryColor, 20));
-        root.style.setProperty("--color-primary-dark", darken(branding.primaryColor, 15));
+        root.style.setProperty("--color-primary-light", lighten(primary, 20));
+        root.style.setProperty("--color-primary-dark", darken(primary, 15));
         root.style.setProperty("--color-secondary-light", lighten(branding.secondaryColor, 20));
         root.style.setProperty("--color-secondary-dark", darken(branding.secondaryColor, 15));
     }, [branding]);
@@ -98,6 +116,18 @@ export function useBranding() {
 }
 
 // --- Color utility helpers ---
+
+/** Oscurece el color de marca hasta que la letra blanca se lea encima (contraste 4,5 a 1). */
+export function readable(hex: string): string {
+    const contrast = (h: string) => {
+        const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+        return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+    };
+    if (!/^#[0-9a-f]{6}$/i.test(hex)) return "#1E5078";
+    let color = hex;
+    for (let i = 0; i < 25 && contrast(color) < 4.5; i++) color = darken(color, 4);
+    return color;
+}
 
 function hexToHsl(hex: string): [number, number, number] {
     const r = parseInt(hex.slice(1, 3), 16) / 255;

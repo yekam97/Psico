@@ -14,12 +14,12 @@ const TEMPLATES: Record<string, { title: string; body: string }> = {
     terapia: { title: "Consentimiento informado para atención psicológica", body: "Acepto iniciar un proceso de atención psicológica. Me explicaron sus objetivos, la duración aproximada de las sesiones y que los resultados dependen también de mi participación.\n\nLo que converse es confidencial, salvo que haya riesgo para mi vida o la de otras personas, o que una autoridad lo ordene según la ley.\n\nPuedo terminar el proceso cuando quiera." },
 };
 
-export default function Consents({ patientId, patientName, staff }: { patientId: string; patientName: string; staff: boolean }) {
+export default function Consents({ patientId, patientName, staff, signerId = "" }: { patientId: string; patientName: string; staff: boolean; signerId?: string }) {
     const url = `/api/clinical/${patientId}/consents`;
     const { data, failed, reload } = useApi<Form[]>(url);
     const [draft, setDraft] = useState<{ title: string; body: string } | null>(null);
     const [signing, setSigning] = useState<string | null>(null);
-    const [signer, setSigner] = useState({ signerName: patientName, signerId: "" });
+    const [signer, setSigner] = useState({ signerName: patientName, signerId });
     const [signature, setSignature] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     if (!data) return <Loading failed={failed} retry={reload} />;

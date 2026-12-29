@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
-import { useSession } from "next-auth/react";
+import { useBranding } from "@/components/providers/BrandingProvider";
 
 const DAYS = [
     { id: "mon", label: "Lunes" },
@@ -28,7 +28,7 @@ const DAYS = [
 ];
 
 export default function AdminSettingsPage() {
-    const { data: session, update } = useSession();
+    const { refreshBranding } = useBranding();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [success, setSuccess] = useState(false);
@@ -49,12 +49,6 @@ export default function AdminSettingsPage() {
         fri: { open: "08:00", close: "18:00", closed: false },
         sat: { open: "09:00", close: "13:00", closed: false },
         sun: { open: "00:00", close: "00:00", closed: true }
-    });
-
-    const [adminInfo, setAdminInfo] = useState({
-        name: session?.user?.name || "",
-        email: session?.user?.email || "",
-        password: ""
     });
 
     useEffect(() => {
@@ -90,17 +84,12 @@ export default function AdminSettingsPage() {
                 businessHours
             });
 
-            // Also update admin profile if changed
-            if (adminInfo.name !== session?.user?.name || adminInfo.password) {
-                await axios.put(`/api/admin/users/${(session?.user as any).id}`, adminInfo);
-                await update({ name: adminInfo.name });
-            }
-
             setSuccess(true);
             setTimeout(() => setSuccess(false), 3000);
+            await refreshBranding();
             toast.success("Configuración guardada correctamente");
         } catch (error) {
-            toast.error("Error al guardar configuración");
+            toast.error((error as any).response?.data?.error || "Error al guardar configuración");
         } finally {
             setSaving(false);
         }
@@ -116,14 +105,14 @@ export default function AdminSettingsPage() {
 
     return (
         <div className="max-w-6xl space-y-10 animate-in fade-in duration-500 pb-20">
-            <div className="flex justify-between items-end border-b border-gray-50 pb-8">
+            <div className="flex flex-wrap gap-4 justify-between items-end border-b border-gray-50 pb-8">
                 <div>
                     <h2 className="text-3xl font-light text-gray-800">Configuración del Centro</h2>
-                    <p className="text-gray-500 mt-1">Personaliza la identidad visual y horarios de operación de tu HealthSaaS.</p>
+                    <p className="text-gray-600 mt-1">Personaliza la identidad visual y horarios de operación de tu HealthSaaS.</p>
                 </div>
                 <div className="flex items-center gap-4">
                     {success && (
-                        <div className="flex items-center gap-2 text-green-600 text-sm font-bold animate-in fade-in slide-in-from-right-2">
+                        <div className="flex items-center gap-2 text-green-800 text-sm font-bold animate-in fade-in slide-in-from-right-2">
                             <CheckCircle2 size={18} /> Cambios aplicados
                         </div>
                     )}
@@ -141,7 +130,7 @@ export default function AdminSettingsPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
                 {/* Visual Identity */}
                 <div className="lg:col-span-1 space-y-8">
-                    <div className="bg-white p-8 rounded-[3rem] border border-gray-100 shadow-sm space-y-6">
+                    <div className="bg-white p-5 md:p-8 rounded-3xl border border-gray-100 shadow-sm space-y-6">
                         <div className="flex items-center gap-3 text-primary mb-2">
                             <Palette size={20} />
                             <h3 className="font-bold uppercase text-xs tracking-widest">Identidad Visual</h3>
@@ -149,27 +138,29 @@ export default function AdminSettingsPage() {
 
                         <div className="space-y-4">
                             <div>
-                                <label className="text-xs font-semibold text-gray-400 block mb-2 uppercase">URL del Logo</label>
+                                <label className="text-xs font-semibold text-gray-600 block mb-2 uppercase">URL del Logo</label>
                                 <div className="flex gap-2">
                                     <input
                                         type="text"
-                                        className="flex-1 bg-gray-50 border border-transparent rounded-xl px-4 py-3 focus:bg-white focus:border-primary/20 outline-none text-sm transition-all"
+                                        className="flex-1 min-w-0 bg-gray-50 border border-transparent rounded-xl px-4 py-3 focus:bg-white focus:border-primary/20 outline-none text-sm transition-all"
+                                        aria-label="Dirección del logo"
                                         placeholder="https://..."
                                         value={branding.logoUrl}
                                         onChange={(e) => setBranding({ ...branding, logoUrl: e.target.value })}
                                     />
                                     <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center overflow-hidden border border-gray-50">
-                                        {branding.logoUrl ? <img src={branding.logoUrl} alt="Logo Preview" className="max-w-full max-h-full object-contain" /> : <Upload size={16} className="text-gray-400" />}
+                                        {branding.logoUrl ? <img src={branding.logoUrl} alt="Logo Preview" className="max-w-full max-h-full object-contain" /> : <Upload size={16} className="text-gray-600" />}
                                     </div>
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-1 gap-4">
                                 <div>
-                                    <label className="text-xs font-semibold text-gray-400 block mb-2 uppercase">Color Primario</label>
+                                    <label className="text-xs font-semibold text-gray-600 block mb-2 uppercase">Color Primario</label>
                                     <div className="flex items-center gap-3">
                                         <input
                                             type="color"
+                                            aria-label="Color"
                                             className="w-10 h-10 rounded-lg cursor-pointer border-none bg-transparent"
                                             value={branding.primaryColor}
                                             onChange={(e) => setBranding({ ...branding, primaryColor: e.target.value })}
@@ -178,10 +169,11 @@ export default function AdminSettingsPage() {
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="text-xs font-semibold text-gray-400 block mb-2 uppercase">Color Secundario</label>
+                                    <label className="text-xs font-semibold text-gray-600 block mb-2 uppercase">Color Secundario</label>
                                     <div className="flex items-center gap-3">
                                         <input
                                             type="color"
+                                            aria-label="Color"
                                             className="w-10 h-10 rounded-lg cursor-pointer border-none bg-transparent"
                                             value={branding.secondaryColor}
                                             onChange={(e) => setBranding({ ...branding, secondaryColor: e.target.value })}
@@ -192,9 +184,10 @@ export default function AdminSettingsPage() {
                             </div>
 
                             <div className="pt-4 border-t border-gray-100/50">
-                                <label className="text-xs font-semibold text-gray-400 block mb-2 uppercase">Consultorios Físicos</label>
+                                <label className="text-xs font-semibold text-gray-600 block mb-2 uppercase">Consultorios Físicos</label>
                                 <input
                                     type="number"
+                                    aria-label="Consultorios físicos"
                                     min="1"
                                     className="w-full bg-gray-50 border border-transparent rounded-xl px-4 py-3 focus:bg-white focus:border-primary/20 outline-none text-sm transition-all"
                                     value={branding.physicalRooms || ""}
@@ -203,50 +196,51 @@ export default function AdminSettingsPage() {
                                         setBranding({ ...branding, physicalRooms: val === "" ? 0 : parseInt(val) });
                                     }}
                                 />
-                                <p className="text-[10px] text-gray-400 mt-2 italic">Capacidad máxima para citas presenciales simultáneas.</p>
+                                <p className="text-xs text-gray-600 mt-2 italic">Cuántas citas presenciales caben a la misma hora.</p>
                             </div>
                         </div>
                     </div>
 
-                    <div className="bg-[#1a2b3b] p-8 rounded-[3rem] text-white space-y-4 shadow-xl">
-                        <h4 className="font-light text-secondary">Tip de Diseño</h4>
-                        <p className="text-xs text-white/60 leading-relaxed">
-                            Asegúrate de que el color secundario tenga suficiente contraste con el primario para botones y estados activos.
-                        </p>
+                    <div className="bg-[#1a2b3b] p-5 md:p-8 rounded-3xl text-white space-y-4 shadow-xl">
+                        <h4 className="font-light text-secondary-light">Colores</h4>
+                        <p className="text-sm text-white/80 leading-relaxed">Si eliges un color muy claro, lo oscurecemos en los botones para que el texto se lea.</p>
                     </div>
                 </div>
 
                 {/* Business Hours */}
                 <div className="lg:col-span-2 space-y-8">
-                    <div className="bg-white p-10 rounded-[3rem] border border-gray-100 shadow-sm space-y-8">
+                    <div className="bg-white p-5 md:p-8 rounded-3xl border border-gray-100 shadow-sm space-y-8">
                         <div className="flex items-center gap-3 text-primary mb-2">
                             <Clock size={20} />
-                            <h3 className="font-bold uppercase text-xs tracking-widest">Horarios de Operación</h3>
+                            <h3 className="font-bold uppercase text-xs tracking-widest">Horario del centro</h3>
                         </div>
 
+                        <p className="text-sm text-gray-700">Los profesionales que crees desde ahora empiezan con este horario. Después puedes cambiar el de cada uno en Gestionar Usuarios.</p>
                         <div className="space-y-4">
                             {DAYS.map((day) => (
-                                <div key={day.id} className="flex items-center justify-between p-4 bg-gray-50/50 rounded-2xl hover:bg-gray-50 transition-colors">
+                                <div key={day.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 bg-gray-50 rounded-2xl">
                                     <div className="w-24">
                                         <p className="font-bold text-gray-700">{day.label}</p>
                                     </div>
-                                    <div className="flex items-center gap-4">
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                                         <div className="flex items-center gap-2">
                                             <input
                                                 disabled={businessHours[day.id]?.closed}
                                                 type="time"
-                                                className="bg-white border-none rounded-lg px-2 py-1 text-sm text-gray-900 shadow-sm focus:ring-1 focus:ring-primary disabled:opacity-30"
+                                                aria-label={`${day.label}, hora`}
+                                                className="bg-white border-none rounded-lg px-2 min-h-11 text-sm text-gray-900 border border-gray-300 focus:ring-1 focus:ring-primary disabled:opacity-30"
                                                 value={businessHours[day.id]?.open}
                                                 onChange={(e) => setBusinessHours({
                                                     ...businessHours,
                                                     [day.id]: { ...businessHours[day.id], open: e.target.value }
                                                 })}
                                             />
-                                            <span className="text-gray-400 text-xs">A</span>
+                                            <span className="text-gray-600 text-xs">A</span>
                                             <input
                                                 disabled={businessHours[day.id]?.closed}
                                                 type="time"
-                                                className="bg-white border-none rounded-lg px-2 py-1 text-sm text-gray-900 shadow-sm focus:ring-1 focus:ring-primary disabled:opacity-30"
+                                                aria-label={`${day.label}, hora`}
+                                                className="bg-white border-none rounded-lg px-2 min-h-11 text-sm text-gray-900 border border-gray-300 focus:ring-1 focus:ring-primary disabled:opacity-30"
                                                 value={businessHours[day.id]?.close}
                                                 onChange={(e) => setBusinessHours({
                                                     ...businessHours,
@@ -254,17 +248,17 @@ export default function AdminSettingsPage() {
                                                 })}
                                             />
                                         </div>
-                                        <label className="flex items-center gap-2 cursor-pointer">
+                                        <label className="min-h-11 flex items-center gap-2 cursor-pointer">
                                             <input
                                                 type="checkbox"
-                                                className="size-4 rounded border-gray-300 text-primary accent-primary"
+                                                className="size-5 rounded border-gray-300 text-primary accent-primary"
                                                 checked={businessHours[day.id]?.closed}
                                                 onChange={(e) => setBusinessHours({
                                                     ...businessHours,
                                                     [day.id]: { ...businessHours[day.id], closed: e.target.checked }
                                                 })}
                                             />
-                                            <span className="text-xs font-bold text-gray-400 uppercase">Cerrado</span>
+                                            <span className="text-xs font-bold text-gray-600 uppercase">Cerrado</span>
                                         </label>
                                     </div>
                                 </div>
@@ -272,52 +266,6 @@ export default function AdminSettingsPage() {
                         </div>
                     </div>
 
-                    {/* Admin Profile Update Section */}
-                    <div className="bg-white p-10 rounded-[3rem] border border-gray-100 shadow-sm space-y-8">
-                        <div className="flex items-center gap-3 text-primary mb-2">
-                            <User size={20} />
-                            <h3 className="font-bold uppercase text-xs tracking-widest">Información de Administrador</h3>
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
-                            <div className="space-y-2">
-                                <label className="font-semibold text-gray-700">Nombre</label>
-                                <div className="relative">
-                                    <User size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                                    <input
-                                        type="text"
-                                        className="w-full pl-10 pr-4 py-4 bg-gray-50 border border-transparent rounded-2xl text-gray-900 focus:bg-white focus:border-primary/20 outline-none transition-all"
-                                        value={adminInfo.name}
-                                        onChange={(e) => setAdminInfo({ ...adminInfo, name: e.target.value })}
-                                    />
-                                </div>
-                            </div>
-                            <div className="space-y-2">
-                                <label className="font-semibold text-gray-700">Email</label>
-                                <div className="relative">
-                                    <Mail size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                                    <input
-                                        type="email"
-                                        className="w-full pl-10 pr-4 py-4 bg-gray-50 border border-transparent rounded-2xl text-gray-900 focus:bg-white focus:border-primary/20 outline-none transition-all"
-                                        value={adminInfo.email}
-                                        onChange={(e) => setAdminInfo({ ...adminInfo, email: e.target.value })}
-                                    />
-                                </div>
-                            </div>
-                            <div className="space-y-2 lg:col-span-2">
-                                <label className="font-semibold text-gray-700">Cambiar Contraseña (opcional)</label>
-                                <div className="relative">
-                                    <Lock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                                    <input
-                                        type="password"
-                                        placeholder="Nueva contraseña..."
-                                        className="w-full pl-10 pr-4 py-4 bg-gray-50 border border-transparent rounded-2xl text-gray-900 focus:bg-white focus:border-primary/20 outline-none transition-all"
-                                        value={adminInfo.password}
-                                        onChange={(e) => setAdminInfo({ ...adminInfo, password: e.target.value })}
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>

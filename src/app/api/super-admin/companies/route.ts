@@ -13,7 +13,7 @@ export async function GET() {
     const session = await getServerSession(authOptions);
 
     if (!requireSuperAdmin(session)) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
     }
 
     try {
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
     const session = await getServerSession(authOptions);
 
     if (!requireSuperAdmin(session)) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
     }
 
     const { companyName, domain, specialty, planId, adminEmail, adminPassword, adminName } = await req.json();

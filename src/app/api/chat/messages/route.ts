@@ -5,10 +5,10 @@ import prisma from "@/lib/prisma";
 
 export async function GET(req: NextRequest) {
     const session = await getServerSession(authOptions);
-    if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!session) return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
 
     const contactId = req.nextUrl.searchParams.get("contactId");
-    if (!contactId) return NextResponse.json({ error: "Missing contactId" }, { status: 400 });
+    if (!contactId) return NextResponse.json({ error: "Elige a quién escribirle." }, { status: 400 });
 
     const userId = (session.user as any).id;
     const companyId = (session.user as any).companyId;
@@ -27,13 +27,13 @@ export async function GET(req: NextRequest) {
 
         return NextResponse.json(messages);
     } catch (error) {
-        return NextResponse.json({ error: "Error fetching messages" }, { status: 500 });
+        return NextResponse.json({ error: "No se pudo cargar la información. Inténtalo de nuevo." }, { status: 500 });
     }
 }
 
 export async function POST(req: NextRequest) {
     const session = await getServerSession(authOptions);
-    if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!session) return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
 
     const { receiverId, content } = await req.json();
     const userId = (session.user as any).id;
@@ -54,13 +54,13 @@ export async function POST(req: NextRequest) {
 
         return NextResponse.json(message);
     } catch (error) {
-        return NextResponse.json({ error: "Error sending message" }, { status: 500 });
+        return NextResponse.json({ error: "No se pudo enviar el mensaje." }, { status: 500 });
     }
 }
 
 export async function PUT(req: NextRequest) {
     const session = await getServerSession(authOptions);
-    if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!session) return NextResponse.json({ error: "Tu sesión no tiene permiso para esto. Entra de nuevo." }, { status: 401 });
 
     const { senderId } = await req.json();
     const userId = (session.user as any).id;
@@ -79,6 +79,6 @@ export async function PUT(req: NextRequest) {
 
         return NextResponse.json({ success: true });
     } catch (error) {
-        return NextResponse.json({ error: "Error marking messages as read" }, { status: 500 });
+        return NextResponse.json({ error: "No se pudo cargar la información. Inténtalo de nuevo." }, { status: 500 });
     }
 }

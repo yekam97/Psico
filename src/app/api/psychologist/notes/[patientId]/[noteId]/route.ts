@@ -1,40 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth-options";
 import prisma from "@/lib/prisma";
+import { clean, fail, patientAccess } from "@/lib/patient-access";
 
-export async function DELETE(req: NextRequest, { params }: { params: Promise<{ noteId: string }> }) {
-    const session = await getServerSession(authOptions);
-    const { noteId } = await params;
-
-    const role = (session?.user as any)?.role;
-    if (!session || (role !== "PSYCHOLOGIST" && role !== "ADMIN")) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const companyId = (session.user as any).companyId;
-
-    try {
-        // Admin can delete any note written for a patient in their company
-        // (including ones written on behalf of a portal-less professional);
-        // a professional can only delete their own.
-        const note = await (prisma as any).clinicalNote.findFirst({
-            where: role === "ADMIN"
-                ? { id: noteId, companyId }
-                : { id: noteId, psychologistId: (session.user as any).profileId, companyId }
-        });
-
-        if (!note) {
-            return NextResponse.json({ error: "Note not found or unauthorized to delete" }, { status: 404 });
-        }
-
-        await (prisma as any).clinicalNote.delete({
-            where: { id: noteId }
-        });
-
-        return NextResponse.json({ success: true });
-    } catch (error) {
-        console.error("Error deleting note:", error);
-        return NextResponse.json({ error: "Error deleting note" }, { status: 500 });
-    }
+// La historia clínica se conserva: una nota se anula con motivo, no se borra.
+// El profesional anula las suyas; el administrador, cualquiera de su centro.
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ patientId: string; noteId: string }> }) {
+    const { patientId, noteId } = await params;
+    const access = await patientAccess(patientId);
+    if (!access?.staff) return fail("No tienes acceso a este paciente", 403);
+    const reason = clean((await req.json().catch(() => null))?.reason, 200);
+    if (!reason) return fail("Escribe por qué anulas la nota.");
+    const done = await prisma.clinicalNote.updateMany({
+        where: { id: noteId, patientId, companyId: access.companyId, voidedAt: null, ...(access.professionalId ? { psychologistId: access.professionalId } : {}) },
+        data: { voidedAt: new Date(), voidedBy: access.userName, voidReason: reason }
+    });
+    return done.count ? NextResponse.json({ success: true }) : fail("Solo puedes anular tus propias notas.", 404);
 }

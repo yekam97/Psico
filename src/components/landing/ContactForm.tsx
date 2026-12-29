@@ -60,7 +60,7 @@ export default function ContactForm() {
                     Enviar solicitud
                 </button>
             </div>
-            <p className="text-center text-[10px] text-gray-400">Al enviar tus datos, aceptas nuestras políticas de privacidad.</p>
+            <p className="text-center text-xs text-gray-600">Al enviar tus datos, aceptas nuestras políticas de privacidad.</p>
         </form>
     );
 }

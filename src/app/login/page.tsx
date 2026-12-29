@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -14,6 +14,9 @@ export default function LoginPage() {
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const router = useRouter();
+    const [ended, setEnded] = useState(false);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    useEffect(() => { setEnded(new URLSearchParams(window.location.search).get("sesion") === "terminada"); }, []);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -35,7 +38,7 @@ export default function LoginPage() {
                 router.push("/dashboard");
             }
         } catch (err) {
-            setError("Ocurrió un error inesperado.");
+            setError("No hay conexión. Revisa tu señal e inténtalo de nuevo.");
         } finally {
             setLoading(false);
         }
@@ -54,16 +57,18 @@ export default function LoginPage() {
                 </div>
 
                 {error && (
-                    <div className="bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 p-4 rounded-2xl mb-6 text-sm">
+                    <div className="bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-700 p-4 rounded-2xl mb-6 text-sm">
                         {error}
                     </div>
                 )}
+
+                {ended && !error && <p role="status" className="mb-6 rounded-xl bg-gray-100 dark:bg-gray-700 px-4 py-3 text-sm font-medium text-gray-900 dark:text-gray-100">Tu sesión terminó. Entra de nuevo para seguir.</p>}
 
                 <form onSubmit={handleSubmit} className="space-y-6">
                     <div>
                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Correo Electrónico</label>
                         <div className="relative">
-                            <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 w-5 h-5" />
+                            <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-600 dark:text-gray-400 w-5 h-5" />
                             <input
                                 type="email"
                                 value={email}
@@ -78,7 +83,7 @@ export default function LoginPage() {
                     <div>
                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Contraseña</label>
                         <div className="relative">
-                            <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 w-5 h-5" />
+                            <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-600 dark:text-gray-400 w-5 h-5" />
                             <input
                                 type="password"
                                 value={password}
@@ -99,7 +104,7 @@ export default function LoginPage() {
                     </button>
                 </form>
 
-                <p className="text-center mt-8 text-gray-500 dark:text-gray-400 text-xs">
+                <p className="text-center mt-8 text-gray-600 dark:text-gray-400 text-xs">
                     Si eres paciente o profesional, tu centro crea tu cuenta.
                 </p>
                 <p className="text-center mt-2 text-sm text-gray-700 dark:text-gray-300">

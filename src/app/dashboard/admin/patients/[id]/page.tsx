@@ -55,31 +55,31 @@ export default function AdminPatientDetailPage({ params }: PatientDetailProps) {
         <div className="max-w-6xl animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
             <button
                 onClick={() => router.back()}
-                className="flex items-center gap-2 text-gray-400 hover:text-primary mb-8 transition-colors group"
+                className="flex items-center gap-2 text-gray-600 hover:text-primary mb-8 transition-colors group"
             >
                 <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
                 <span>Volver al listado</span>
             </button>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-10">
                 <div className="space-y-6">
-                    <div className="bg-white p-8 rounded-[3rem] border border-gray-100 shadow-sm text-center">
-                        <div className="w-24 h-24 bg-primary/10 rounded-[2rem] flex items-center justify-center text-primary text-3xl font-bold mx-auto mb-6">
+                    <div className="bg-white p-5 lg:p-8 rounded-3xl border border-gray-200 shadow-sm lg:text-center">
+                        <div className="hidden lg:flex w-24 h-24 bg-primary/10 rounded-[2rem] items-center justify-center text-primary text-3xl font-bold mx-auto mb-6">
                             {patient.name?.charAt(0)}
                         </div>
                         <h3 className="text-2xl font-bold text-gray-800 mb-1">{patient.name}</h3>
-                        <p className="text-gray-400 text-sm mb-6 uppercase tracking-widest font-medium">Paciente</p>
+                        <p className="text-gray-600 text-sm mb-3 lg:mb-6 uppercase tracking-widest font-medium">Paciente</p>
 
-                        <div className="space-y-3 text-left bg-gray-50 p-6 rounded-2xl border border-gray-100">
+                        <div className="space-y-3 text-left bg-gray-50 p-4 lg:p-6 rounded-2xl border border-gray-100">
                             <div className="flex items-center gap-3 text-gray-600">
                                 <Ticket size={16} className="text-primary" />
                                 <div className="flex flex-col">
-                                    <span className="text-[10px] uppercase font-bold text-gray-400">{sessionLabel(branding.specialty)} Restantes</span>
+                                    <span className="text-xs uppercase font-bold text-gray-600">{sessionLabel(branding.specialty)} Restantes</span>
                                     <span className="font-bold text-lg">{patient.profile?.therapyInventory?.remaining ?? 0}</span>
                                 </div>
                             </div>
                             {assignedProfessionals.length > 0 && (
-                                <div className="text-xs text-gray-500">
+                                <div className="text-xs text-gray-600">
                                     Asignado a: {assignedProfessionals.map((p: any) => p.name).join(", ")}
                                 </div>
                             )}
@@ -90,6 +90,7 @@ export default function AdminPatientDetailPage({ params }: PatientDetailProps) {
                 <div className="lg:col-span-2 space-y-8 min-w-0">
                     <PatientFile patientId={id} patientName={patient.name || ""} specialty={branding.specialty} admin professionals={assignedProfessionals}>
                     <ClinicalDocumentationPanel
+                        key={id}
                         patientId={id}
                         specialty={branding.specialty}
                         modules={branding.modules}
