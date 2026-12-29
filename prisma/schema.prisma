@@ -196,6 +196,15 @@ model Availability {
   psychologist   Profile @relation(fields: [psychologistId], references: [id])
 }
 
+// Consultas a la IA por centro y día (hora de Colombia). Solo cuenta; no guarda frases.
+model AiUsage {
+  companyId String
+  date      String
+  count     Int    @default(0)
+
+  @@id([companyId, date])
+}
+
 // Días en que un profesional no atiende (vacaciones, permisos). Fechas
 // "YYYY-MM-DD" en hora de Colombia, ambas incluidas.
 model TimeOff {

@@ -15,7 +15,7 @@ export interface Appt {
 }
 export interface Professional extends Person { minutes?: number }
 export interface Hours { professionalId: string; startTime: string; endTime: string }
-export interface Day { date: string; appointments: Appt[]; patients: Patient[]; professionals: Professional[]; upcoming?: (Appt & { date: string })[]; hours: Hours[]; sessionsLabel: string }
+export interface Day { date: string; ai?: boolean; appointments: Appt[]; patients: Patient[]; professionals: Professional[]; upcoming?: (Appt & { date: string })[]; hours: Hours[]; sessionsLabel: string }
 
 type Verb = "book" | "move" | "cancel" | "arrive" | "done" | "noshow";
 export interface Order { verb: Verb; date: string; time: string | null; who: string[]; pro: string[]; virtual: boolean; reason: string; toDate?: string; toTime?: string | null; dated?: boolean }
@@ -109,6 +109,8 @@ function readMove(s: string, raw: string, today: string, shown: string): Read {
     return { order: { verb: "move", date: fd.found ? fd.date : shown, dated: fd.found, time: ft.time, who, pro: [], virtual: false, reason: "", toDate: d.found ? d.date : undefined, toTime: t.time } };
 }
 
+const LOOK = new Set("muestra muestrame mostrar muestreme ver veamos vamos ve ir abre abrir abreme pasemos dime que hay tengo tenemos como esta quien quienes viene vienen agenda citas cita pacientes dia semana por favor quiero y para a la las el los de del en".split(" "));
+
 export function readOrder(raw: string, today: string, shown: string): Read {
     // "3:30 p. m." -> "3 y 30 pm" antes de que los signos separen la frase
     const tidy = raw.replace(/\b([ap])\.?\s*m\b\.?/gi, "$1m").replace(/(?:\ba )?(?:\blas? )?\b(\d{1,2}):(\d\d)/gi, " a las $1 y $2").replace(/\bla una\b/gi, "las 1");
@@ -138,7 +140,8 @@ export function readOrder(raw: string, today: string, shown: string): Read {
     const d = takeDate(t.rest.replace(/\b(de|en|por) la (manana|tarde|noche)\b/g, " "), today, shown);
     if (d.error) return { error: d.error };
     if (!verb) {
-        if (d.found && !t.time) return { goTo: d.date };
+        // "la agenda del viernes" muestra ese día; "cuádrame a Laura mañana" no es solo ver
+        if (d.found && !t.time && d.rest.split(/[ ,]+/).every((w) => !w || FILLER.has(w) || LOOK.has(w))) return { goTo: d.date };
         return { error: `No entendí «${raw.trim()}». No cambié nada.` };
     }
     let rest = d.rest.replace(/\bno (ha )?(llego|llegado|vino|asistio|se presento)\b/g, " ")
@@ -146,7 +149,7 @@ export function readOrder(raw: string, today: string, shown: string): Read {
     const virtual = /\bvirtual|\bvideollamada\b|\ben linea\b/.test(rest);
     rest = rest.replace(/\b(virtual(mente)?|videollamada|en linea|presencial)\b/g, " ");
     const words = (x: string) => x.split(/[ ,]+/).filter((w) => w && !FILLER.has(w));
-    if (verb === "book" && d.found && !t.time && !words(rest).length) return { goTo: d.date };
+    if (verb === "book" && d.found && !t.time && words(rest).every((w) => LOOK.has(w))) return { goTo: d.date };
     if (verb === "book") rest = rest.replace(/\b(quiere|quiero|necesita|necesito|ponle|ponga|pon)\b/g, " ");
     const [who, ...withPro] = rest.split(/\bcon\b/);
     const pro = words(withPro.join(" ")).filter((w) => !/^(doctora?|dra?|psicolog[oa]|odontolog[oa]|licenciad[oa]|profesional)$/.test(w));

@@ -5,6 +5,7 @@ import prisma from "@/lib/prisma";
 import { profilesInCenter } from "@/lib/center-scope";
 import { fail } from "@/lib/patient-access";
 import { bookAppointment, BookingError, DEFAULT_MINUTES, moveAppointment } from "@/lib/scheduling";
+import { aiEnabled } from "@/lib/ai/gemini";
 import { realEmail } from "@/lib/people";
 import { addDaysTo, clinicDayBounds, clinicToday, dayOfWeekForDateString, formatClinicTime } from "@/lib/timezone";
 import { sessionLabel } from "@/lib/specialty";
@@ -78,6 +79,7 @@ export async function GET(req: NextRequest) {
         });
         return NextResponse.json({
             date,
+            ai: aiEnabled(),
             sessionsLabel: sessionLabel(company?.specialty),
             appointments: appointments.map(view),
             upcoming: upcoming.map((a: any) => ({ ...view(a), date: clinicToday(a.startTime) })),

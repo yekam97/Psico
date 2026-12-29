@@ -36,6 +36,10 @@ export default function PrivacyPage() {
                 <Part title="Quién puede verlos">
                     <p>Tu historia la ven los profesionales que tienes asignados y la administración de tu centro. Otros centros no tienen acceso. Los datos viajan cifrados entre tu dispositivo y la plataforma.</p>
                 </Part>
+                <Part title="Uso de inteligencia artificial">
+                    <p>Cuando recepción escribe o dicta una orden de agenda que la aplicación no entiende, puede consultar a Gemini, un servicio de Google que puede procesarla fuera de Colombia. Antes se quitan los nombres, los teléfonos, los documentos y el motivo de la cita. Google puede usar esas frases para mejorar sus productos.</p>
+                    <p>La historia clínica, las notas, las fórmulas y las imágenes no se envían a la inteligencia artificial.</p>
+                </Part>
                 <Part title="Tus derechos">
                     <ul>
                         <li>Conocer, actualizar y corregir tus datos.</li>

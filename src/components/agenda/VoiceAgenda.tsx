@@ -7,7 +7,7 @@ import WeekView from "./WeekView";
 import { formatInTimeZone } from "date-fns-tz";
 import { ChevronLeft, ChevronRight, Loader2, Mic, Square, Video, X } from "lucide-react";
 import { CLINIC_TIMEZONE } from "@/lib/timezone";
-import { type Action, type Appt, type Choice, type Day, addDays, dayName, describeAction, minutes, readOrder, resolveOrder, time12, warnings, whatsappLink } from "@/lib/voice/agenda";
+import { type Action, type Appt, type Choice, type Day, addDays, dayName, describeAction, minutes, readOrder, type Read, resolveOrder, time12, warnings, whatsappLink } from "@/lib/voice/agenda";
 import { useDictation } from "@/components/voice/useDictation";
 
 const clinicNow = () => {
@@ -99,10 +99,22 @@ export default function VoiceAgenda() {
         setSaving(false);
     };
 
-    const handle = async (raw: string) => {
+    // Segunda oportunidad: si las reglas no entienden, la IA ordena la frase. La
+    // cita se sigue buscando aquí y nada se guarda sin confirmar.
+    const askAI = async (raw: string): Promise<Read | null> => {
+        if (!day?.ai || raw.trim().split(/\s+/).length < 3) return null;
+        setMessage({ text: "Pensando…" });
+        try { return (await axios.post<Read | null>("/api/admin/agenda/understand", { text: raw, shown: shown.current }, { timeout: 12_000 })).data || null; } catch { return null; }
+    };
+
+    const handle = async (raw: string, given?: Read) => {
         setRecharge(null); setWeek(false);
-        const now = clinicNow(), read = readOrder(raw, now.date, shown.current);
-        if ("error" in read) return setMessage({ text: read.error, bad: true });
+        const now = clinicNow(), read = given ?? readOrder(raw, now.date, shown.current);
+        if ("error" in read) {
+            const second = given ? null : await askAI(raw);
+            if (second) return handle(raw, second);
+            return setMessage({ text: read.error, bad: true });
+        }
         if ("cmd" in read) {
             if (read.cmd === "save") return saveRef.current();
             setPending((p) => p.slice(0, -1));
@@ -112,8 +124,16 @@ export default function VoiceAgenda() {
             if ("goTo" in read) { await show(read.goTo); return setMessage({ text: `Mostrando ${dayName(read.goTo)}.` }); }
             const data = read.order.date === shown.current ? await load(read.order.date) : await show(read.order.date);
             const r = resolveOrder(read.order, data, now);
+            if ("error" in r && !r.recharge && !given) {
+                const second = await askAI(raw);
+                if (second && "order" in second) {
+                    const d2 = second.order.date === shown.current ? data : await show(second.order.date);
+                    if (!("error" in resolveOrder(second.order, d2, now))) return handle(raw, second);
+                    if (second.order.date !== read.order.date) await show(read.order.date);
+                }
+            }
             if ("error" in r) { setChoices(null); setRecharge(r.recharge ?? null); setMessage({ text: r.error, bad: true }); }
-            else if ("action" in r) add(r.action);
+            else if ("action" in r) { add(r.action); if (given) setMessage({ text: `Entendí con ayuda de la IA: ${describeAction(r.action).replace(/\.$/, "")}. Revísalo antes de confirmar.` }); }
             else { setChoices({ question: r.question, options: r.choices }); setMessage({ text: r.question }); }
         } catch { setMessage({ text: "No pude cargar la agenda. No cambié nada.", bad: true }); }
     };
@@ -203,6 +223,7 @@ export default function VoiceAgenda() {
                     </div>
                 )}
                 {mic.supported && <p className="text-sm text-gray-600">El navegador puede enviar el audio a su proveedor (Google o Apple) para convertirlo en texto.</p>}
+                {day?.ai && <p className="text-sm text-gray-600">Si no entendemos una frase, le preguntamos a la IA de Google sin enviarle nombres, teléfonos ni motivos.</p>}
             </section>
 
             {week && <WeekView admin onDay={(d) => { setWeek(false); show(d).catch(() => { }); }} />}

@@ -330,3 +330,4 @@ Datos para login:
 - **Historia clínica:** las notas se anulan con motivo o se aclaran; no se borran.
 - **Alergias:** con alergias registradas, el servidor no emite una fórmula sin `allergiesChecked`.
 - **Pacientes sin correo:** `User.guardianId` apunta a la cuenta que maneja sus citas y recibe sus mensajes (`inboxOf`).
+- **IA (Gemini):** opcional, con `GEMINI_API_KEY` (y `GEMINI_MODEL`, `AI_DAILY_LIMIT`). Solo para la agenda de recepción. Google prohíbe el uso clínico: nunca le envíes historias, notas, fórmulas ni imágenes. Toda frase pasa antes por `src/lib/ai/mask.ts`, que solo deja salir palabras de una lista permitida.
