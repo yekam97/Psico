@@ -5,6 +5,7 @@ import axios from "axios";
 import { toast } from "sonner";
 import { X } from "lucide-react";
 import { pesos } from "@/lib/documents";
+import { useDraft } from "@/components/voice/useDraft";
 import { decodeTooth } from "@/lib/voice/parser";
 import { CARD, ConfirmButton, day, errorText, FIELD, H3, LABEL, Loading, PRIMARY, SECONDARY, useApi } from "./shared";
 
@@ -12,6 +13,11 @@ interface Item { name: string; tooth: number | null; price: number }
 interface Budget { id: string; status: string; items: Item[]; total: number; notes: string | null; authorName: string; createdAt: string; decidedBy: string | null; decidedAt: string | null }
 interface Payment { id: string; amount: number; method: string; note: string | null; createdAt: string; voidedAt: string | null }
 export interface Account { budgets: Budget[]; payments: Payment[]; accepted: number; paid: number; balance: number; priceList?: Record<string, number> }
+
+/** Fila de un presupuesto sin enviar. El odontograma también agrega aquí. */
+export interface BudgetRow { name: string; tooth: string; price: string }
+export const budgetDraft = (patientId: string) => `presupuesto:${patientId}`;
+const NO_ROWS: BudgetRow[] = [];
 
 const STATUS: Record<string, string> = { SENT: "Esperando respuesta", ACCEPTED: "Aceptado", REJECTED: "Rechazado", VOID: "Anulado" };
 const METHOD: Record<string, string> = { CASH: "Efectivo", CARD: "Tarjeta", TRANSFER: "Transferencia", OTHER: "Otro" };
@@ -55,7 +61,7 @@ export function BudgetCard({ b, staff, onDone }: { b: Budget; staff: boolean; on
 
 export default function Money({ patientId, dental, admin }: { patientId: string; dental: boolean; admin: boolean }) {
     const { data, failed, reload } = useApi<Account>(`/api/clinical/${patientId}/budgets`);
-    const [items, setItems] = useState<{ name: string; tooth: string; price: string }[]>([]);
+    const [items, setItems] = useDraft<BudgetRow[]>(budgetDraft(patientId), NO_ROWS, (v) => !v.length);
     const [notes, setNotes] = useState("");
     const [pay, setPay] = useState({ amount: "", method: "CASH", note: "" });
     const [busy, setBusy] = useState(false);
@@ -68,7 +74,7 @@ export default function Money({ patientId, dental, admin }: { patientId: string;
         try {
             const { data: records } = await axios.get<{ toothNumber: number; procedure: string }[]>(`/api/professional/tooth-records/${patientId}`);
             // Del más reciente al más antiguo: lo último registrado en un diente manda
-            const seen = new Set<string>(), healthy = new Set<number>(), found: typeof items = [];
+            const seen = new Set<string>(), healthy = new Set<number>(), found: BudgetRow[] = [];
             for (const r of records) {
                 const f = decodeTooth(r.toothNumber, r.procedure);
                 if (f.c === "sano") healthy.add(r.toothNumber);

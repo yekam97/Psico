@@ -21,7 +21,7 @@ export async function GET() {
             prisma.consentForm.findFirst({ select: { id: true } }),
             prisma.clinicalDocument.findFirst({ select: { id: true } })
         ]);
-        return NextResponse.json({ ok: true, version: "2026-12-28b", ai: !!process.env.GEMINI_API_KEY });
+        return NextResponse.json({ ok: true, version: "2027-01-01", ai: !!process.env.GEMINI_API_KEY });
     } catch (error) {
         console.error("Health check failed:", error);
         return NextResponse.json({ ok: false }, { status: 503 });

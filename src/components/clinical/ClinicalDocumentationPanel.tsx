@@ -168,7 +168,7 @@ export default function ClinicalDocumentationPanel({ patientId, specialty, modul
         return (
             <div className="space-y-6">
                 {attributionPicker}
-                <Odontogram draftKey={patientId} records={toothRecords} onAddRecord={handleAddToothRecord} onSaved={() => fetchData(true)} renderTooth={(tooth) => <ToothImages patientId={patientId} tooth={tooth} />} />
+                <Odontogram draftKey={patientId} ortho={specialty === "ORTHODONTICS"} records={toothRecords} onAddRecord={handleAddToothRecord} onSaved={() => fetchData(true)} renderTooth={(tooth) => <ToothImages patientId={patientId} tooth={tooth} />} />
                 <NotesPanel patientId={patientId} notes={notes} extra={attributionPayload} onDone={() => fetchData(true)} hint={specialty === "ORTHODONTICS" ? "Aquí van arcos, elásticos y activaciones. Ej.: «Arco 16 NiTi superior, elásticos clase II»." : undefined} />
             </div>
         );

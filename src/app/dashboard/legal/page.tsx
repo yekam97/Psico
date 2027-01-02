@@ -9,7 +9,7 @@ import SignaturePad from "@/components/patient-file/SignaturePad";
 import { useBranding } from "@/components/providers/BrandingProvider";
 import { DOCUMENT_TYPES } from "@/lib/documents";
 import { isDentalSpecialty } from "@/lib/specialty";
-import { CONDITIONS } from "@/lib/voice/parser";
+import { PRICED } from "@/lib/voice/parser";
 
 type Data = Record<string, string | null> & { priceList?: Record<string, number> | null };
 
@@ -41,9 +41,9 @@ function Form({ initial, admin }: { initial: Data; admin: boolean }) {
             {admin && isDentalSpecialty(branding.specialty) && (
                 <section className={CARD}>
                     <h3 className={H3}>Precios por hallazgo, en pesos</h3>
-                    <p className="text-sm">Se usan al traer los hallazgos del odontograma a un presupuesto. Puedes cambiarlos en cada uno.</p>
+                    <p className="text-sm">Se usan al pasar hallazgos del odontograma a un presupuesto. Puedes cambiarlos en cada uno.</p>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                        {CONDITIONS.filter((c) => c !== "sano" && c !== "ausente").map((c) => <label key={c} className={`${LABEL} capitalize`}>{c}<input inputMode="numeric" maxLength={9} value={prices[c] ?? ""} onChange={(e) => setPrices({ ...prices, [c]: e.target.value.replace(/\D/g, "") })} className={FIELD} /></label>)}
+                        {PRICED.map((c) => <label key={c} className={LABEL}>{c.charAt(0).toUpperCase() + c.slice(1)}<input inputMode="numeric" maxLength={9} value={prices[c] ?? ""} onChange={(e) => setPrices({ ...prices, [c]: e.target.value.replace(/\D/g, "") })} className={FIELD} /></label>)}
                     </div>
                 </section>
             )}

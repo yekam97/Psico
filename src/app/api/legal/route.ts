@@ -5,7 +5,7 @@ import prisma from "@/lib/prisma";
 import { clean, fail } from "@/lib/patient-access";
 import { DOCUMENT_TYPES } from "@/lib/documents";
 import { isSignature } from "@/lib/signature";
-import { CONDITIONS } from "@/lib/voice/parser";
+import { PRICED } from "@/lib/voice/parser";
 
 const CENTER = { taxId: true, habilitationCode: true, address: true, phone: true, priceList: true };
 const OWN = { documentType: true, documentNumber: true, license: true, specialty: true, signature: true };
@@ -24,7 +24,7 @@ export async function PUT(req: NextRequest) {
     const text = (k: string, max: number) => clean(b?.[k], max) || null;
     if (user?.role === "ADMIN") {
         const priceList: Record<string, number> = {};
-        for (const c of CONDITIONS) {
+        for (const c of PRICED) {
             const v = b?.priceList?.[c];
             if (v == null || v === "") continue;
             if (!Number.isInteger(Number(v)) || Number(v) < 0 || Number(v) > 100_000_000) return fail(`Revisa el precio de ${c}.`);

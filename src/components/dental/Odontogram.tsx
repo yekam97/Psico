@@ -1,8 +1,13 @@
 "use client";
 
 import { useMemo } from "react";
+import axios from "axios";
+import { useSession } from "next-auth/react";
+import { toast } from "sonner";
+import { type Account, budgetDraft, type BudgetRow } from "@/components/patient-file/Money";
+import { pushDraft } from "@/components/voice/useDraft";
 import VoiceChart from "@/components/voice/VoiceChart";
-import { decodeTooth, describe, type Finding } from "@/lib/voice/parser";
+import { decodeTooth, describe, type Finding, priceKey } from "@/lib/voice/parser";
 
 export interface ToothRecordEntry {
     id: string;
@@ -13,7 +18,9 @@ export interface ToothRecordEntry {
 }
 
 interface OdontogramProps {
+    /** También es el id del paciente. */
     draftKey: string;
+    ortho?: boolean;
     records: ToothRecordEntry[];
     /** Debe rechazar la promesa si el servidor no guardó. */
     onAddRecord: (toothNumber: number, procedure: string) => Promise<void>;
@@ -21,7 +28,7 @@ interface OdontogramProps {
     renderTooth?: (tooth: number) => React.ReactNode;
 }
 
-export default function Odontogram({ draftKey, records, onAddRecord, onSaved, renderTooth }: OdontogramProps) {
+export default function Odontogram({ draftKey, ortho, records, onAddRecord, onSaved, renderTooth }: OdontogramProps) {
     // La API entrega lo más reciente primero; el dibujo necesita el orden real.
     const saved = useMemo(() => [...records].reverse().map((r) => decodeTooth(r.toothNumber, r.procedure)), [records]);
 
@@ -34,9 +41,22 @@ export default function Odontogram({ draftKey, records, onAddRecord, onSaved, re
         return failed;
     };
 
+    const userId = (useSession().data?.user as { id?: string } | undefined)?.id;
+    const handleBudget = async (f: Finding) => {
+        if (!userId) return;
+        const key = priceKey(f);
+        try {
+            const { data } = await axios.get<Account>(`/api/clinical/${draftKey}/budgets`);
+            const price = data.priceList?.[key] ?? (f.c === "corona" ? data.priceList?.corona : undefined);
+            const row: BudgetRow = { name: f.c === "caries" ? "Tratamiento de caries" : key.charAt(0).toUpperCase() + key.slice(1), tooth: String(f.n), price: String(price ?? "") };
+            if (pushDraft(userId, budgetDraft(draftKey), [row])) toast.success("Agregado al presupuesto. Revísalo y envíalo desde la pestaña Presupuesto y pagos.");
+            else toast.info("Ya estaba en el presupuesto sin enviar.");
+        } catch { toast.error("No se pudo agregar al presupuesto. Inténtalo de nuevo."); }
+    };
+
     return (
         <div className="space-y-6">
-            <VoiceChart draftKey={draftKey} area="dental" saved={saved} onSave={handleSave} renderTooth={renderTooth} />
+            <VoiceChart draftKey={draftKey} area="dental" ortho={ortho} onBudget={handleBudget} saved={saved} onSave={handleSave} renderTooth={renderTooth} />
             <div className="bg-white p-5 md:p-8 rounded-3xl border border-gray-200 shadow-sm">
             <div className="space-y-3">
                 <h4 className="text-xs font-bold text-gray-600 uppercase tracking-wider">Historial de procedimientos</h4>

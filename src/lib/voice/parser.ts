@@ -4,11 +4,15 @@
 export type Area = "dental" | "psico" | "opto" | "med";
 export type Surface = "O" | "M" | "D" | "V" | "L";
 
+export const MATERIALS = ["zirconio", "porcelana", "metal-porcelana"] as const;
+export type Material = (typeof MATERIALS)[number];
+
 export interface Finding {
     k: "tooth" | "scale" | "note" | "task" | "eye" | "pain" | "vital" | "allergy";
     n?: number | string; // diente, escala o signo vital
     c?: string; // hallazgo dental
     s?: Surface[]; // caras del diente
+    m?: Material; // material de la corona
     v?: number | string | null;
     x?: string; // texto libre
     z?: string; // zona del cuerpo
@@ -18,7 +22,8 @@ export interface Finding {
     pend?: boolean; // dictado, sin confirmar
     old?: boolean; // de una sesión anterior
 }
-export type Command = { k: "save" } | { k: "undo" } | { k: "jaw"; open: boolean } | { k: "rx"; n: number };
+export type Command = { k: "save" } | { k: "undo" } | { k: "jaw"; open: boolean } | { k: "rx"; n: number }
+    | { k: "show"; n: number } | { k: "roots"; on: boolean } | { k: "implant"; build: 0 | 1 } | { k: "view"; v: string } | { k: "progress"; v: number };
 
 const NUM: Record<string, number> = {cero:0,uno:1,una:1,un:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiuno:21,veintiun:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100};
 export const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[¿?¡!"“”]/g,' ').replace(/\.(?!\d)/g,' , ').replace(/[;:]|,(?!\d)/g,' , ').replace(/\s+/g,' ').trim();
@@ -39,6 +44,19 @@ export const SCALES = ['animo','ansiedad','sueno','energia','apoyo'];
 const ZONES: Record<string, number> = {cabeza:0,cuello:0,pecho:0,abdomen:0,estomago:0,espalda:0,hombro:1,codo:1,mano:1,muneca:1,cadera:1,rodilla:1,tobillo:1,pie:1};
 const teeth = (s: string) => { const g: number[]=[];let bad: number|null=null;s=s.replace(/\b([1-4]) ([1-8])\b(?! ?\d)/g,'$1$2');for(const m of s.matchAll(/\b(\d{1,2})\b/g)){const n=+m[1];(n>10&&n<49&&n%10>0&&n%10<9)?g.push(n):bad=n}return{g,bad}};
 const has = <T,>(l: [T, RegExp][], s: string): T[] => l.filter(x=>x[1].test(s)).map(x=>x[0]);
+const material = (s: string): Material | undefined => /\b[zc]ir[ck]oni/.test(s) ? 'zirconio' : /\bmetal/.test(s) ? 'metal-porcelana' : /\bporcelana/.test(s) ? 'porcelana' : undefined;
+const VIEW: [string, RegExp][] = [['Lado derecho',/\blado derecho\b/],['Lado izquierdo',/\blado izquierdo\b/],['Arriba',/\b(arriba|superior)\b/],['Abajo',/\b(abajo|inferior)\b/],['Frente',/\b(frente|completa|toda la boca)\b/]];
+/** Órdenes que solo mueven el dibujo. Si la frase trae un hallazgo, no es una de estas. */
+function look(s: string): Command | undefined {
+  let m: RegExpMatchArray | null;
+  if(/^(arma|armar|ensambla)\b.*\bimplante\b/.test(s))return{k:'implant',build:1};
+  if(/^(separa|separar|desarma|desarmar)\b.*\bimplante\b|\bimplante por piezas\b/.test(s))return{k:'implant',build:0};
+  if(/\braices\b/.test(s)&&!has(COND,s).length)return{k:'roots',on:!/\b(oculta|ocultar|quita|quitar|sin)\b/.test(s)};
+  if(m=s.match(/\bavance\b\D*(\d{1,3})\b/))return{k:'progress',v:Math.min(100,+m[1])};
+  if(has(COND,s).length||has(SURF,s).length)return;
+  if(/^(muestra|muestrame|mostrar|muestreme|ver|veamos|enfoca|acerca|selecciona)\b/.test(s)){const t=teeth(s);if(t.g.length===1)return{k:'show',n:t.g[0]}}
+  if(/\b(vista|gira|girar|muestra|muestrame|ver|desde)\b/.test(s)){const v=has(VIEW,s)[0];if(v)return{k:'view',v}}
+}
 const cap = (s: string) => s.replace(/(^|\s)\S/g,c=>c.toUpperCase());
 /** Deja cualquier forma de dictar una refracción como "ojo derecho esfera -1.00 cilindro -0.75 eje 180". */
 function optical(s: string): string {
@@ -70,6 +88,12 @@ export function parse(raw: string, area: Area): { out: Finding[]; cmd?: Command;
     if(/\b(abre|abrir)\b.*\bboca\b/.test(s))return{out,cmd:{k:'jaw',open:true},err};
     if(/\b(cierra|cerrar)\b.*\bboca\b/.test(s))return{out,cmd:{k:'jaw',open:false},err};
     if(/\bradiografia\b/.test(s)){const t=teeth(s);return t.g.length?{out,cmd:{k:'rx',n:t.g[0]},err}:{out,err:['¿Radiografía de qué diente? Di por ejemplo «radiografía del 36».']}}
+    const seen=look(s);if(seen)return{out,cmd:seen,err};
+    if((m=s.match(/\bbrackets\b.*\b(arriba|superiores|abajo|inferiores|todos|ambas?)\b/))&&!teeth(s).g.length&&!/\b(sin|no|caid|despegad|suelt|quita|retir)/.test(s)){
+      const up=!/abajo|inferiores/.test(m[1]),low=!/arriba|superiores/.test(m[1]);
+      for(const q of [...(up?[1,2]:[]),...(low?[3,4]:[])])for(let i=1;i<6;i++)out.push({k:'tooth',n:q*10+i,c:'bracket',s:[]});
+      return{out,err};
+    }
     let parts=s.split(/,(?!\d)|\bluego\b|\bdespues\b|\btambien\b/);
     parts=parts.flatMap(p=>{const b=p.split(/ y (?=[^,]*)/);const r: string[]=[];for(const x of b){(has(COND,x).length&&r.length&&has(COND,r[r.length-1]).length&&teeth(r[r.length-1]).g.length&&teeth(x).g.length)?r.push(x):r.length?r[r.length-1]+=' y '+x:r.push(x)}return r});
     for(const p of parts){
@@ -81,7 +105,8 @@ export function parse(raw: string, area: Area): { out: Finding[]; cmd?: Command;
       if(!c.length){err.push(`¿Qué tiene el ${t.g.join(', ')}? No oí el hallazgo.`);continue}
       if(c.length>1){err.push('Oí dos hallazgos para el mismo diente. Dilos uno por uno.');continue}
       if(neg){err.push(`Entendí que el ${t.g.join(', ')} NO tiene ${c[0]}. No marqué nada; di «${t.g[0]} sano» si quieres registrarlo.`);continue}
-      for(const n of t.g)out.push({k:'tooth',n,c:c[0],s:f});
+      const mt=c[0]==='corona'?material(p):undefined;
+      for(const n of t.g)out.push({k:'tooth',n,c:c[0],s:f,...(mt&&{m:mt})});
     }
   }else if(area==='psico'){
     if(m=raw.match(/^\s*nota[:,]?\s+(.+)/i))out.push({k:'note',x:m[1]});
@@ -127,6 +152,10 @@ export const SCALE_LABELS: Record<string, string> = { animo: "Ánimo", ansiedad:
 /** Numeración FDI de dientes permanentes: 11-18, 21-28, 31-38, 41-48. */
 export const isTooth = (n: number) => Number.isInteger(n) && n > 10 && n < 49 && n % 10 > 0 && n % 10 < 9;
 export const CONDITIONS = COND.map(([c]) => c);
+/** Conceptos con precio propio en el centro; la corona cambia según el material. */
+export const PRICED = CONDITIONS.filter((c) => c !== "sano" && c !== "ausente").flatMap((c) => c === "corona" ? [c, ...MATERIALS.map((m) => `corona de ${m}`)] : [c]);
+/** Concepto de un hallazgo para el presupuesto. */
+export const priceKey = (f: Finding) => f.c === "corona" && f.m ? `corona de ${f.m}` : f.c!;
 
 export const surfaceName = (s: Surface, tooth: number) =>
     s === "O" && tooth % 10 < 4 ? "incisal" : s === "L" && tooth > 30 ? "lingual" : SURFACE_NAMES[s];
@@ -138,7 +167,7 @@ const MASC = new Set(["hombro", "codo", "tobillo", "pie"]);
 /** Texto que se guarda en la historia. `decode` lo vuelve a leer. */
 export function describe(f: Finding): string {
     switch (f.k) {
-        case "tooth": return cap1(f.c!) + (f.s?.length ? `, cara ${f.s.map((s) => surfaceName(s, Number(f.n))).join(" y ")}` : "");
+        case "tooth": return cap1(f.c!) + (f.m ? ` de ${f.m}` : "") + (f.s?.length ? `, cara ${f.s.map((s) => surfaceName(s, Number(f.n))).join(" y ")}` : "");
         case "scale": return `${SCALE_LABELS[f.n as string]}: ${f.v} de 10`;
         case "note": return `Nota: ${f.x}`;
         case "task": return `Tarea: ${f.x}`;
@@ -161,7 +190,7 @@ export function decodeTooth(toothNumber: number, procedure: string): Finding {
     const s = plain(procedure);
     const negated = /\b(sin|no tiene|no hay|no presenta|descarto|descartad[oa])\b/.test(s);
     const c = negated ? [] : has(COND, s);
-    return { k: "tooth", n: toothNumber, c: c[0] || "otro", s: c[0] ? has(SURF, s) : [], x: procedure };
+    return { k: "tooth", n: toothNumber, c: c[0] || "otro", s: c[0] ? has(SURF, s) : [], x: procedure, ...(c[0] === "corona" && material(s) && { m: material(s) }) };
 }
 
 /** Lee las líneas que `describe` escribió dentro de una nota clínica; ignora el resto. */

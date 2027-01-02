@@ -10,6 +10,16 @@ export function clearDrafts() {
     try { Object.keys(sessionStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => sessionStorage.removeItem(k)); } catch { /* sin almacenamiento */ }
 }
 
+/** Agrega filas a un borrador que otra pantalla abrirá con `useDraft`. Devuelve false si ya estaban todas. */
+export function pushDraft<T>(userId: string, key: string, rows: T[]): boolean {
+    const full = `${PREFIX}${userId}:${key}`;
+    let now: T[] = [];
+    try { now = JSON.parse(sessionStorage.getItem(full) || "[]"); } catch { /* vacío */ }
+    const fresh = rows.filter((r) => !now.some((n) => JSON.stringify(n) === JSON.stringify(r)));
+    if (fresh.length) sessionStorage.setItem(full, JSON.stringify([...now, ...fresh]));
+    return fresh.length > 0;
+}
+
 /**
  * Estado que sobrevive a recargar o salir de la página mientras la pestaña siga
  * abierta. Va por usuario y no sale del navegador; al cerrarlo desaparece.
