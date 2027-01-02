@@ -7,7 +7,7 @@ import { free } from "./shapes";
 
 export type View = [dir: number[], target: number[], span: number[]];
 export interface Tag { text: string; obj: THREE.Object3D; off?: THREE.Vector3; kind?: string; when?: () => boolean; el?: HTMLElement }
-export interface Model { root: THREE.Object3D; tick(dt: number, still: boolean): boolean; targets(): THREE.Object3D[]; tags(): Tag[] }
+export interface Model { root: THREE.Object3D; tick(dt: number, still: boolean): boolean; targets(): THREE.Object3D[]; tags(): Tag[]; /** La persona tocó el modelo. */ wake?(): void }
 interface Fly { k: number; from: THREE.Spherical; to: THREE.Spherical; t0: THREE.Vector3; t: THREE.Vector3 }
 
 export class Stage {
@@ -16,7 +16,7 @@ export class Stage {
   onSlow?: () => void;
   private renderer: THREE.WebGLRenderer; private scene = new THREE.Scene(); private camera = new THREE.PerspectiveCamera(32, 1, .1, 2000); private controls: OrbitControls;
   private list: Tag[] = []; private view: View | null = null; private fly: Fly | null = null; private touched = false; private dirty = 3; private seen = true;
-  private still = matchMedia("(prefers-reduced-motion: reduce)").matches; private clean: (() => void)[] = []; private pace: number[] = []; private was = false;
+  private still = matchMedia("(prefers-reduced-motion: reduce)").matches; private clean: (() => void)[] = []; private pace: number[] = []; private was = false; private far = 100;
 
   constructor(private el: HTMLElement, private labels: HTMLElement, private model: Model) {
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }), dom = r.domElement;
@@ -26,7 +26,7 @@ export class Stage {
     const c = this.controls = new OrbitControls(this.camera, dom); c.enableDamping = true; c.dampingFactor = .09; c.enablePan = false;
     // La rueda y el arrastre vertical siguen moviendo la página; para acercar hay botones
     c.enableZoom = false; dom.style.touchAction = "pan-y";
-    c.addEventListener("start", () => { this.fly = null; this.touched = true; });
+    c.addEventListener("start", () => { this.fly = null; this.touched = true; model.wake?.(); });
     const size = () => { const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; r.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); if (this.view && !this.touched) this.look(this.view, true); this.redraw(); };
     const box = new ResizeObserver(size); box.observe(el); const sight = new IntersectionObserver((e) => { this.seen = e[e.length - 1].isIntersecting; this.redraw(); }); sight.observe(el); size();
     let down: number[] | null = null;
@@ -39,13 +39,13 @@ export class Stage {
   /** `span` = ancho y alto que deben caber; se ve igual en celular y en computador. */
   look(view: View, now = false) {
     this.view = view; if (!now) this.touched = false; this.redraw();
-    const [dir, at, span] = view, t = new THREE.Vector3().fromArray(at), f = Math.tan(this.camera.fov * Math.PI / 360), d = Math.max(span[1] / 2 / f, span[0] / 2 / f / this.camera.aspect), p = new THREE.Vector3().fromArray(dir).normalize().multiplyScalar(d).add(t);
+    const [dir, at, span] = view, t = new THREE.Vector3().fromArray(at), f = Math.tan(this.camera.fov * Math.PI / 360), d = Math.max(span[1] / 2 / f, span[0] / 2 / f / this.camera.aspect), p = (this.far = d, new THREE.Vector3()).fromArray(dir).normalize().multiplyScalar(d).add(t);
     if (now || this.still) { this.camera.position.copy(p); this.controls.target.copy(t); this.fly = null; return; }
     const from = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls.target)), to = new THREE.Spherical().setFromVector3(p.clone().sub(t));
     if (to.theta - from.theta > Math.PI) to.theta -= 2 * Math.PI; if (from.theta - to.theta > Math.PI) to.theta += 2 * Math.PI;
     this.fly = { k: 0, from, to, t0: this.controls.target.clone(), t };
   }
-  zoom(k: number) { const t = this.controls.target, v = this.camera.position.clone().sub(t); v.setLength(Math.min(420, Math.max(26, v.length() * k))); this.camera.position.copy(t).add(v); this.fly = null; this.touched = true; this.redraw(); }
+  zoom(k: number) { const t = this.controls.target, v = this.camera.position.clone().sub(t); v.setLength(Math.min(this.far * 2.2, Math.max(this.far * .25, v.length() * k))); this.camera.position.copy(t).add(v); this.fly = null; this.touched = true; this.redraw(); }
   tags() {
     this.list = this.model.tags(); this.labels.replaceChildren(...this.list.map((t) => { const s = document.createElement("span"); s.textContent = t.text; s.className = t.kind || ""; t.el = s; return s; })); this.redraw();
   }

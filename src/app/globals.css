@@ -99,8 +99,10 @@ body {
 .dark .app-shell :is(.bg-blue-50, .bg-purple-50) { background-color: #1d3447; }
 .dark .app-shell :is(input, select, textarea) { color: #f1f6f9; }
 
-/* Etiquetas de la boca 3D */
+/* Etiquetas de la boca y el cuerpo 3D */
 .mouth3d .tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .mouth3d .tags span { position: absolute; left: 0; top: 0; white-space: nowrap; padding: 2px 9px; border-radius: 9px; background: #0b1f2ed9; color: #fff; font-size: 14px; font-weight: 500; }
 .mouth3d .tags .on { background: #3fd6b5; color: #06231d; }
+.mouth3d .tags .side { background: #0e2639b3; color: #d5e6ef; }
+.mouth3d .tags .red { background: #ffd9d4; color: #7a130c; }
 .mouth3d .tags .pend { background: #ffd9b8; color: #4a2400; animation: none; }

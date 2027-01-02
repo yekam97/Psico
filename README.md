@@ -125,6 +125,12 @@ Planes de ejemplo ya seedeados (`prisma/seed.ts` → `seedPlatformDefaults()`), 
 - El dibujo plano (`src/lib/voice/scenes.ts`) queda mientras carga, si el navegador no tiene 3D, si el equipo va lento o si la persona lo prefiere. Los dos leen los mismos hallazgos: si agregas uno nuevo, píntalo en ambos.
 - La simulación de ortodoncia es un ejemplo genérico y no se guarda. No la presentes como pronóstico del paciente.
 
+**Cuerpo 3D (medicina interna, pediatría, ginecología, anestesiología y cirugía):** `src/lib/three/body.ts` lo dibuja y `src/lib/voice/body.ts` entiende lo propio de cada especialidad (semanas de embarazo, Mallampati, ASA, ayuno, marcas quirúrgicas).
+
+- No hay tablas nuevas: cada dato es una línea de la nota clínica ("Embarazo: 28 semanas", "Trócar en ombligo") que `decodeNote` vuelve a leer. Si cambias un texto de `describe`, cambia también su lectura.
+- Lo que viene de otra consulta siempre muestra su fecha. Las semanas avanzan con el calendario desde la nota y dejan de mostrarse después de la 42.
+- El corazón late al pulso dictado por 20 segundos y descansa. No es un monitor: no agregues trazos ni alarmas simuladas.
+
 **Registro de Optometría** (v1, mismo espíritu simple que el odontograma pero con una forma distinta — un formulario por consulta en vez de clicks por unidad, porque así es como funciona un examen de refracción): esfera/cilindro/eje/agudeza visual para OD y OS, más notas (`OptometryRecord` model, `src/components/optometry/OptometryRecordPanel.tsx`, `/api/professional/optometry-records/[patientId]`).
 
 **Bootstrap del Super Admin:** no hay formulario público de registro (por seguridad). Se crea con `npx prisma db seed` (ver `seedPlatformDefaults()` en `prisma/seed.ts`) — por defecto `super@minerva.com` / `super123`. Cámbialo antes de producción.

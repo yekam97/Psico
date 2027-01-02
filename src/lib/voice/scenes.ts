@@ -1,6 +1,7 @@
 // Dibujos clínicos como SVG. Cada función recibe los hallazgos en orden y
 // devuelve el marcado; solo incluye números y textos fijos, y el texto que
 // escribe una persona pasa siempre por esc().
+import { bodyFacts } from "./body";
 import { type Finding, type Surface, SCALES, SCALE_LABELS, signed, title } from "./parser";
 
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -84,11 +85,15 @@ export function eyes(ev: Finding[]){
   return`<svg viewBox="0 0 600 510" role="img" aria-label="Fórmula de ambos ojos">${eye('od',152,'Derecho (OD)')}${eye('os',448,'Izquierdo (OS)')}</svg>`;
 }
 const Z: Record<string, [number, number]> = {cabeza:[0,70],cuello:[0,122],pecho:[0,180],espalda:[0,212],abdomen:[0,262],hombro:[62,156],codo:[86,240],muneca:[103,306],mano:[110,334],cadera:[36,318],rodilla:[34,428],tobillo:[32,530],pie:[36,556]};
+// Regiones del abdomen
+const R: Record<string, [number, number]> = {"hipocondrio derecho":[-32,228],epigastrio:[0,224],"hipocondrio izquierdo":[32,228],"flanco derecho":[-36,262],ombligo:[0,266],"flanco izquierdo":[36,262],"fosa iliaca derecha":[-28,298],hipogastrio:[0,308],"fosa iliaca izquierda":[28,298],"ingle derecha":[-22,328],"ingle izquierda":[22,328]};
 export function body(ev: Finding[]){
-  const v: Record<string,Finding>={},pains: Finding[]=[];for(const e of ev){if(e.k==='vital')v[String(e.n)]=e;if(e.k==='pain'){const i=pains.findIndex(p=>p.z===e.z&&p.d===e.d);if(i>=0)pains.splice(i,1);pains.push(e)}}
+  const v: Record<string,Finding>={},pains: Finding[]=[];for(const e of ev){if(e.k==='vital')v[String(e.n)]=e;}
+  const facts=bodyFacts(ev);pains.push(...facts.pains);
   const box=(e: Finding|undefined,n: string,y: number)=>`<text x="592" y="${y}" text-anchor="end" font-size="22" fill="#a9c4d3">${n}</text><text x="592" y="${y+34}" text-anchor="end" font-size="32" font-weight="600" fill="${e?.pend?'#ffd9b8':'#fff'}">${e?esc(e.v):'–'}</text>`;
-  const L=pains.map(e=>{const[a,y]=Z[e.z!],x=250+(e.d==='D'?-a:a);return{e,x,y}});
+  const L=pains.map(e=>{const[a,y]=Z[e.z!]??R[e.z!],x=250+(e.d==='D'?-a:a);return{e,x,y}});
   return`<svg viewBox="0 0 600 590" role="img" aria-label="Cuerpo de frente con zonas de dolor"><g stroke="#3f7fa6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M196 160L166 240L146 318M304 160L334 240L354 318" stroke-width="32"/><path d="M222 310L216 428L218 540M278 310L284 428L282 540" stroke-width="42"/><path d="M212 556H200M288 556H300" stroke-width="22"/></g><path d="M190 146Q250 122 310 146L300 250Q296 300 302 330Q250 350 198 330Q204 300 200 250Z" fill="#3f7fa6"/><rect x="234" y="104" width="32" height="34" fill="#3f7fa6"/><ellipse cx="250" cy="70" rx="36" ry="44" fill="#3f7fa6"/><path d="M250 150V318M214 196Q250 214 286 196" stroke="#5b9bc0" stroke-width="3" fill="none"/>
   ${L.map(({e,x,y})=>{const r=10+Number(e.v??5)*2.6;return`<g${e.pend?' class="pend"':''}><circle cx="${x}" cy="${y}" r="${r*1.5}" fill="${RED}" opacity=".3"/><circle cx="${x}" cy="${y}" r="${r*.75}" fill="${RED}"/>${e.v!=null?`<text x="${x}" y="${y+8}" text-anchor="middle" font-size="22" font-weight="700" fill="#fff">${e.v}</text>`:''}</g>`}).join('')}
+  ${facts.marks.map(e=>{const[a,y]=R[e.z!];return`<g${e.pend?' class="pend"':''}><circle cx="${250+a}" cy="${y}" r="15" fill="#3fd6b5"/><text x="${250+a}" y="${y+7}" text-anchor="middle" font-size="20" font-weight="700" fill="#06231d">${esc(e.x![0].toUpperCase())}</text></g>`}).join('')}
   <text x="8" y="30" font-size="22" fill="#a9c4d3">Derecha</text>${box(v['Tensión'],'Tensión',56)}${box(v.Pulso,'Pulso',146)}${box(v.Temperatura,'Temperatura',236)}${['Saturación','Respiración','Peso','Talla'].filter(n=>v[n]).slice(0,3).map((n,i)=>box(v[n],n,326+i*90)).join('')}</svg>`;
 }

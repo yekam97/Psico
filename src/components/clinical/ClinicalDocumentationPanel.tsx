@@ -12,6 +12,7 @@ import Odontogram, { ToothRecordEntry } from "@/components/dental/Odontogram";
 import OptometryRecordPanel, { OptometryRecordEntry } from "@/components/optometry/OptometryRecordPanel";
 import VoiceChart from "@/components/voice/VoiceChart";
 import { ToothImages } from "@/components/patient-file/Images";
+import { bodyOf } from "@/lib/voice/body";
 import { decodeNote, describe, signed, type Finding } from "@/lib/voice/parser";
 
 const num = (v: string | null) => {
@@ -108,7 +109,7 @@ export default function ClinicalDocumentationPanel({ patientId, specialty, modul
 
     const noteArea = specialty === "PSYCHOLOGY" ? "psico" : "med";
     const savedNotes = useMemo(() => {
-        const perNote = [...notes].reverse().filter((n) => !n.voidedAt).map((n) => decodeNote(n.content, noteArea)).filter((f) => f.length);
+        const perNote = [...notes].reverse().filter((n) => !n.voidedAt).map((n) => decodeNote(n.content, noteArea).map((f) => ({ ...f, at: n.createdAt }))).filter((f) => f.length);
         // En psicología el dibujo compara la última sesión con la anterior.
         return noteArea === "med" ? perNote.flat() : perNote.slice(-2).flatMap((f, i, a) => f.map((x) => ({ ...x, old: a.length > 1 && i === 0 })));
     }, [notes, noteArea]);
@@ -201,7 +202,7 @@ export default function ClinicalDocumentationPanel({ patientId, specialty, modul
                 </div>
             )}
             {attributionPicker}
-            {!isDental && !isOptometry && <VoiceChart draftKey={patientId} area={noteArea} saved={savedNotes} onSave={handleSaveNote} />}
+            {!isDental && !isOptometry && <VoiceChart draftKey={patientId} area={noteArea} body={bodyOf(specialty)} saved={savedNotes} onSave={handleSaveNote} />}
             {specialty === "PEDIATRICS" && <GrowthChart notes={notes} />}
             <NotesPanel patientId={patientId} notes={notes} extra={attributionPayload} onDone={() => fetchData(true)} />
         </div>

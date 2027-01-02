@@ -4,6 +4,9 @@ import { useMemo, useState } from "react";
 import { Loader2, Mic, Minus, Plus, Square, X } from "lucide-react";
 import { type Area, type Command, type Finding, type Surface, CONDITIONS, describe, MATERIALS, parse, surfaceName, title } from "@/lib/voice/parser";
 import { body, eyes, mouth, radar, toothSummary, xray } from "@/lib/voice/scenes";
+import { type BodyCommand, bodyFacts, type BodyType, parseBody } from "@/lib/voice/body";
+import Body3D from "./Body3D";
+import BodyPanel, { type Zone } from "./BodyPanel";
 import Mouth3D, { type Camera } from "./Mouth3D";
 import { useDictation } from "./useDictation";
 import { useDraft } from "./useDraft";
@@ -17,6 +20,13 @@ const EXAMPLES: Record<Area, string[]> = {
     med: ["Dolor en la rodilla derecha 7", "Tensión 130 85, saturación 94, peso 72", "Alergia a la penicilina"],
 };
 
+const BODY: Record<BodyType, string[]> = {
+    med: EXAMPLES.med,
+    ped: ["Talla 112, peso 19", "Temperatura 38.2", "Dolor en el abdomen 6"],
+    gine: ["Embarazo de 32 semanas", "Posición podálica", "Tensión 110 70"],
+    anes: ["Mallampati 2, ASA 1", "Ayuno de 8 horas", "Pulso 72, saturación 98"],
+    cir: ["Incisión en la fosa iliaca derecha", "Trócar en el ombligo", "Retiro drenaje en el flanco izquierdo"],
+};
 const ORTHO = ["Brackets arriba", "Bracket caído en el 23", "Muéstrame el 13"];
 const SURFACES: Surface[] = ["O", "M", "D", "V", "L"];
 const ROWS = [[1, 2], [4, 3]].map(([a, b]) => [...[8, 7, 6, 5, 4, 3, 2, 1].map((i) => a * 10 + i), ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => b * 10 + i)]);
@@ -25,7 +35,7 @@ const tone = (on: boolean) => on ? "bg-primary text-white" : "bg-gray-100 dark:b
 const STAGE = "shrink-0 min-h-11 px-4 rounded-xl text-sm font-medium";
 const lit = (on: boolean) => on ? "bg-[#78d9c7] text-[#06231d]" : "bg-white/15";
 const alike = (l: Finding[]) => l.length > 6 && l.every((f) => f.k === "tooth" && describe(f) === describe(l[0]));
-/** Preferencia de este equipo: "3d", "plano" o nada. */
+/** Boca y cuerpo comparten la preferencia de este equipo: "3d", "plano" o nada. */
 const PREF = "odontograma:vista";
 const pref = () => { try { return localStorage.getItem(PREF); } catch { return null; } };
 
@@ -41,11 +51,13 @@ interface VoiceChartProps {
     renderTooth?: (tooth: number) => React.ReactNode;
     /** Ortodoncia: muestra la simulación de alineación. */
     ortho?: boolean;
+    /** Medicina: qué cuerpo mostrar. */
+    body?: BodyType;
     /** Pasa un hallazgo ya guardado al presupuesto. */
     onBudget?: (finding: Finding) => void;
 }
 
-export default function VoiceChart({ area, draftKey, saved, onSave, renderTooth, ortho, onBudget }: VoiceChartProps) {
+export default function VoiceChart({ area, draftKey, saved, onSave, renderTooth, ortho, body: bodyType = "med", onBudget }: VoiceChartProps) {
     const [pending, setPending, restored] = useDraft<Finding[]>(`dictado:${area}:${draftKey}`, NONE, (v) => !v.length);
     const [text, setText] = useState("");
     const [message, setMessage] = useState<{ text: string; bad?: boolean }>({ text: "" });
@@ -55,18 +67,21 @@ export default function VoiceChart({ area, draftKey, saved, onSave, renderTooth,
     const [rx, setRx] = useState<number | null>(null);
     const [saving, setSaving] = useState(false);
     // Vista 3D: mientras carga, o si el equipo no puede, queda el dibujo plano
-    const [flat, setFlat] = useState(() => area !== "dental" || (typeof window !== "undefined" && pref() === "plano"));
+    const [flat, setFlat] = useState(() => (area !== "dental" && area !== "med") || (typeof window !== "undefined" && pref() === "plano"));
     const [ready, setReady] = useState(false);
     const [roots, setRoots] = useState(false);
     const [implant, setImplant] = useState<{ tooth: number; build: 0 | 1 } | null>(null);
     const [progress, setProgress] = useState<number | null>(null);
     const [notice, setNotice] = useState("");
     const [camera, setCamera] = useState<Camera | null>(null);
-    const examples = ortho ? ORTHO : EXAMPLES[area];
-    const show3D = area === "dental" && !flat;
+    const [inside, setInside] = useState(bodyType !== "cir");
+    const [zone, setZone] = useState<Zone | null>(null);
+    const examples = ortho ? ORTHO : area === "med" ? BODY[bodyType] : EXAMPLES[area];
+    const has3D = area === "dental" || area === "med", show3D = has3D && !flat;
     const all = useMemo(() => [...saved, ...pending.map((p) => ({ ...p, pend: true }))], [saved, pending]);
 
     const svg = area === "dental" ? mouth(all, open, tooth) : area === "psico" ? radar(all) : area === "opto" ? eyes(all) : body(all);
+    const facts = useMemo(() => bodyFacts(area === "med" ? all : NONE), [area, all]);
     const allergy = area === "med" ? all.filter((f) => f.k === "allergy").pop() : undefined;
 
     const choose = (n: number) => { setTooth(n); setSurfaces([]); setImplant(null); setCamera({ tooth: n }); };
@@ -135,10 +150,23 @@ export default function VoiceChart({ area, draftKey, saved, onSave, renderTooth,
         else setMessage({ text: "La simulación de avance es para ortodoncia.", bad: true });
     };
 
+    const runBody = (c: BodyCommand) => {
+        if (!show3D) return setMessage({ text: "Esa vista solo está en el modelo 3D.", bad: true });
+        if (c.k === "inside") { setInside(c.on); setMessage({ text: c.on ? "Por dentro: se ven los órganos." : "Por fuera." }); }
+        else { setCamera({ view: c.v }); setMessage({ text: `Vista: ${c.v.toLowerCase()}.` }); }
+    };
+    // Los botones de un mismo dato se corrigen entre sí; no se acumulan
+    const put = (f: Finding, swap?: boolean) => {
+        if (swap) setPending((p) => p.filter((x) => !(x.k === f.k && (f.k !== "anes" || x.n === f.n))));
+        add([f]);
+    };
+
     const submit = (raw: string) => {
         if (!raw.trim()) return;
-        const { out, cmd, err } = parse(raw, area);
-        if (cmd) return runCommand(cmd);
+        const own = area === "med" ? parseBody(raw, bodyType) : { out: [], err: [], rest: raw };
+        if (own.cmd) return runBody(own.cmd);
+        const more = own.rest ? parse(own.rest, area) : { out: [], err: [] }, out = [...own.out, ...more.out], err = [...own.err, ...more.err];
+        if (more.cmd) return runCommand(more.cmd);
         if (out.length) add(out, err);
         else setMessage({ text: err.join(" "), bad: true });
     };
@@ -178,12 +206,13 @@ export default function VoiceChart({ area, draftKey, saved, onSave, renderTooth,
                     <>
                         <div className="relative h-[56svh] max-h-[540px] min-h-72 rounded-2xl overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,#1d4a69,#0e2639_72%)]">
                             {!ready && <div aria-hidden="true" className="absolute inset-0 flex justify-center [&_svg]:h-full [&_svg]:w-auto [&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />}
-                            <Mouth3D findings={all} open={open} tooth={tooth} roots={roots} implant={implant} progress={progress ?? 100} camera={camera} onFail={onFail} onReady={() => setReady(true)}
+                            {area === "med" ? <Body3D type={bodyType} facts={facts} inside={inside} camera={camera} onFail={onFail} onReady={() => setReady(true)}
+                                onPick={(z) => { setZone(z); setMessage({ text: "Zona elegida. Abajo puedes marcarla." }); }} /> : <Mouth3D findings={all} open={open} tooth={tooth} roots={roots} implant={implant} progress={progress ?? 100} camera={camera} onFail={onFail} onReady={() => setReady(true)}
                                 onPick={(n, face) => {
                                     if (n === tooth) setSurfaces((v) => v.includes(face) ? v.filter((x) => x !== face) : [...v, face]);
                                     else { setTooth(n); setSurfaces([face]); }
                                     setMessage({ text: `Diente ${n}, cara ${surfaceName(face, n)}: ${toothSummary(all, n)}.` });
-                                }} />
+                                }} />}
                             {!ready && <p className="absolute bottom-2 inset-x-0 text-center text-sm">Preparando el modelo 3D…</p>}
                             {ready && (
                                 <div className="absolute right-2 top-2 flex flex-col gap-2">
@@ -192,8 +221,11 @@ export default function VoiceChart({ area, draftKey, saved, onSave, renderTooth,
                                 </div>
                             )}
                         </div>
-                        <div role="group" aria-label="Vistas de la boca" className="mt-3 flex gap-2 overflow-x-auto pb-1">
-                            {implant ? <>
+                        <div role="group" aria-label="Vistas" className="mt-3 flex gap-2 overflow-x-auto pb-1">
+                            {area === "med" ? <>
+                                <button type="button" aria-pressed={inside} onClick={() => setInside(!inside)} className={`${STAGE} ${lit(inside)}`}>Por dentro</button>
+                                {["Frente", "Espalda", "Lado", "Tronco"].map((v) => <button key={v} type="button" onClick={() => setCamera({ view: v })} className={`${STAGE} ${lit(false)}`}>{v}</button>)}
+                            </> : implant ? <>
                                 <button type="button" onClick={() => choose(implant.tooth)} className={`${STAGE} ${lit(false)}`}>Volver a la boca</button>
                                 <button type="button" onClick={() => openImplant(implant.build ? 0 : 1)} className={`${STAGE} ${lit(false)}`}>{implant.build ? "Separar piezas" : "Armar implante"}</button>
                             </> : <>
@@ -270,7 +302,8 @@ export default function VoiceChart({ area, draftKey, saved, onSave, renderTooth,
                         <p className="text-sm text-gray-700 dark:text-gray-300">Ejemplo genérico para explicar el tratamiento. No son los dientes ni el pronóstico de este paciente.</p>
                         <button type="button" onClick={() => setProgress(null)} className={`${CHIP} ${tone(false)}`}>Cerrar simulación</button>
                     </div>)}
-                {show3D && (
+                {area === "med" && <BodyPanel type={bodyType} facts={facts} zone={zone} onZone={setZone} put={put} />}
+                {show3D && area === "dental" && (
                     <div className="overflow-x-auto pb-1" role="group" aria-label="Elegir diente">
                         {ROWS.map((row, i) => (
                             <div key={i} className="flex gap-1 mb-1 min-w-max md:min-w-0">
@@ -283,7 +316,7 @@ export default function VoiceChart({ area, draftKey, saved, onSave, renderTooth,
                     </div>
                 )}
                 {notice && <p role="status" className="text-sm text-gray-700 dark:text-gray-300">{notice}</p>}
-                {area === "dental" && <button type="button" onClick={() => switchView(!flat)} className="min-h-11 text-sm font-semibold text-primary dark:text-primary-light">{flat ? "Ver la boca en 3D" : "Usar el dibujo plano"}</button>}
+                {has3D && <button type="button" onClick={() => switchView(!flat)} className="min-h-11 text-sm font-semibold text-primary dark:text-primary-light">{flat ? area === "med" ? "Ver el cuerpo en 3D" : "Ver la boca en 3D" : "Usar el dibujo plano"}</button>}
                 {area === "dental" && tooth && renderTooth?.(tooth)}
                 {area === "dental" && tooth && (
                     <div className="space-y-3">

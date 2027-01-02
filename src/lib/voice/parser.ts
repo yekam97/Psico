@@ -8,14 +8,16 @@ export const MATERIALS = ["zirconio", "porcelana", "metal-porcelana"] as const;
 export type Material = (typeof MATERIALS)[number];
 
 export interface Finding {
-    k: "tooth" | "scale" | "note" | "task" | "eye" | "pain" | "vital" | "allergy";
-    n?: number | string; // diente, escala o signo vital
+    k: "tooth" | "scale" | "note" | "task" | "eye" | "pain" | "vital" | "allergy" | "preg" | "lie" | "anes" | "mark";
+    n?: number | string; // diente, escala, signo vital, dato de anestesia o días de embarazo
     c?: string; // hallazgo dental
     s?: Surface[]; // caras del diente
     m?: Material; // material de la corona
     v?: number | string | null;
     x?: string; // texto libre
-    z?: string; // zona del cuerpo
+    z?: string; // zona del cuerpo o región del abdomen
+    off?: boolean; // marca retirada o corregida
+    at?: string; // fecha de la nota de donde salió
     d?: string; // lado: D, I o vacío
     eye?: "od" | "os";
     sph?: number; cyl?: number; ax?: number; av?: string;
@@ -42,6 +44,11 @@ const COND: [string, RegExp][] = [['caries',/\bcaries\b|\bcariad[oa]\b/],['resin
 const SURF: [Surface, RegExp][] = [['O',/\boclusal(es)?\b|\bincisal(es)?\b/],['M',/\bmesial(es)?\b/],['D',/\bdistal(es)?\b/],['V',/\bvestibular(es)?\b|\bbucal\b/],['L',/\bpalatin[oa]s?\b|\blingual(es)?\b/]];
 export const SCALES = ['animo','ansiedad','sueno','energia','apoyo'];
 const ZONES: Record<string, number> = {cabeza:0,cuello:0,pecho:0,abdomen:0,estomago:0,espalda:0,hombro:1,codo:1,mano:1,muneca:1,cadera:1,rodilla:1,tobillo:1,pie:1};
+/** Regiones del abdomen, tal como se dictan. */
+const REGION: [string, RegExp][] = [['hipocondrio derecho',/\bhipocondrio derecho\b/],['epigastrio',/\bepigastri/],['hipocondrio izquierdo',/\bhipocondrio izquierdo\b/],['flanco derecho',/\bflanco derecho\b/],['ombligo',/\b(ombligo|umbilical|mesogastrio)\b/],['flanco izquierdo',/\bflanco izquierdo\b/],['fosa iliaca derecha',/\bfosa iliaca derecha\b/],['hipogastrio',/\b(hipogastrio|suprapubic[oa])\b/],['fosa iliaca izquierda',/\bfosa iliaca izquierda\b/],['ingle derecha',/\b(ingle|inguinal) (derech|bilateral)|\bambas ingles\b/],['ingle izquierda',/\b(ingle|inguinal) (izquierd|bilateral)|\bambas ingles\b/]];
+export const REGIONS = REGION.map(([r]) => r);
+export const regionsIn = (s: string) => has(REGION, s);
+export const MARKS = ["incisión", "trócar", "drenaje", "hernia", "masa", "cicatriz"];
 const teeth = (s: string) => { const g: number[]=[];let bad: number|null=null;s=s.replace(/\b([1-4]) ([1-8])\b(?! ?\d)/g,'$1$2');for(const m of s.matchAll(/\b(\d{1,2})\b/g)){const n=+m[1];(n>10&&n<49&&n%10>0&&n%10<9)?g.push(n):bad=n}return{g,bad}};
 const has = <T,>(l: [T, RegExp][], s: string): T[] => l.filter(x=>x[1].test(s)).map(x=>x[0]);
 const material = (s: string): Material | undefined => /\b[zc]ir[ck]oni/.test(s) ? 'zirconio' : /\bmetal/.test(s) ? 'metal-porcelana' : /\bporcelana/.test(s) ? 'porcelana' : undefined;
@@ -136,6 +143,10 @@ export function parse(raw: string, area: Area): { out: Finding[]; cmd?: Command;
         if(x<V.min||x>V.max){err.push(`${V.n} ${String(x).replace('.',',')} está fuera de rango. Repítelo.`);continue}
         out.push({k:'vital',n:V.n,v:String(x).replace('.',',')+V.unit})}
       else if(/\balergi/.test(p)){const x=p.replace(/.*\balergi\w*\b( a la| al| a)?/,'').trim();/\b(sin|no tiene|niega)\b/.test(p)?out.push({k:'allergy',x:'Niega alergias'}):x?out.push({k:'allergy',x:'Alergia a '+x}):err.push('¿Alergia a qué?')}
+      else if(/\b(dol|duel|molest)/.test(p)&&regionsIn(p).length){
+        if(/\b(sin|no|niega)\b/.test(p)){err.push(`Entendí que NO hay dolor en ${regionsIn(p)[0]}. No marqué nada.`);continue}
+        const q=p.match(/\b(\d{1,2})\b(?! (?:dias?|semanas?|mes(?:es)?|horas?|anos?|veces|minutos?)\b)/);if(q&&+q[1]>10){err.push('El dolor va de 0 a 10.');continue}
+        for(const z of regionsIn(p))out.push({k:'pain',z,d:'',v:q?+q[1]:null})}
       else{const z=Object.keys(ZONES).find(z=>new RegExp('\\b'+z+'\\b').test(p));if(!z)continue;
         if(/\b(sin|no tiene|niega)\b/.test(p)){err.push(`Entendí que NO hay dolor en ${z}. No marqué nada.`);continue}
         const d=/\bderech/.test(p)?'D':/\bizquierd/.test(p)?'I':'';if(ZONES[z]&&!d){err.push(`¿${cap(z)} derecha o izquierda?`);continue}
@@ -173,7 +184,11 @@ export function describe(f: Finding): string {
         case "task": return `Tarea: ${f.x}`;
         case "vital": return `${f.n}: ${f.v}`;
         case "allergy": return f.x!;
-        case "pain": return `Dolor en ${f.z}${f.d ? (f.d === "D" ? " derech" : " izquierd") + (MASC.has(f.z!) ? "o" : "a") : ""}${f.v != null ? `: ${f.v} de 10` : ""}`;
+        case "pain": return `Dolor en ${f.z === "muneca" ? "muñeca" : f.z}${f.d ? (f.d === "D" ? " derech" : " izquierd") + (MASC.has(f.z!) ? "o" : "a") : ""}${f.v != null ? `: ${f.v} de 10` : ""}`;
+        case "preg": return f.v === null ? "Embarazo: finalizado" : `Embarazo: ${f.v} semanas${f.n ? ` y ${f.n} ${f.n === 1 ? "día" : "días"}` : ""}`;
+        case "lie": return `Posición del bebé: ${f.v}`;
+        case "anes": return `${f.n}: ${f.v}`;
+        case "mark": return f.off ? `Ya no está: ${f.x} en ${f.z}` : `${cap1(f.x!)} en ${f.z}`;
         case "eye": return [f.sph !== undefined && `esfera ${signed(f.sph)}`, f.cyl !== undefined && `cilindro ${signed(f.cyl)}`, f.ax !== undefined && `eje ${f.ax}°`, f.av && `agudeza ${f.av}`].filter(Boolean).join(", ");
     }
 }
@@ -203,6 +218,11 @@ export function decodeNote(content: string, area: "psico" | "med"): Finding[] {
         }
         if ((m = line.match(new RegExp(`^(${VITAL_NAMES.join('|')}): (.+)$`)))) return [{ k: "vital", n: m[1], v: m[2] }] as Finding[];
         if (/^(Alergia a |Niega alergias$)/.test(line)) return [{ k: "allergy", x: line }] as Finding[];
+        if (line === "Embarazo: finalizado") return [{ k: "preg", v: null }] as Finding[];
+        if ((m = line.match(/^Embarazo: (\d+) semanas(?: y (\d) días?)?$/))) return [{ k: "preg", v: Number(m[1]), n: Number(m[2] || 0) }] as Finding[];
+        if ((m = line.match(/^Posición del bebé: (cefálica|podálica|transversa)$/))) return [{ k: "lie", v: m[1] }] as Finding[];
+        if ((m = line.match(/^(Mallampati|ASA|Ayuno): (.+)$/))) return [{ k: "anes", n: m[1], v: m[2] }] as Finding[];
+        if ((m = line.match(new RegExp(`^(Ya no está: )?(${MARKS.join("|")}) en (${REGIONS.join("|")})$`, "i")))) return [{ k: "mark", x: m[2].toLowerCase(), z: m[3], ...(m[1] && { off: true }) }] as Finding[];
         if (/^Dolor en /.test(line)) return parse(line.replace(": ", " "), "med").out.filter((f) => f.k === "pain");
         return [];
     });
